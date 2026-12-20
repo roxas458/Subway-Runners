@@ -15,9 +15,14 @@ func _run() -> void:
 	if int(profile_start["obstacle_count"]) >= int(profile_late["obstacle_count"]):
 		_fail("Difficulty curve did not increase obstacle density.")
 		return
-	if TrainCatalog.all_variants().size() != 3:
-		_fail("Train catalog should expose three variants.")
+	if TrainCatalog.all_variants().size() != 3 or TrainCatalog.all_passing_variants().size() != 3:
+		_fail("Obstacle and passing train catalogs should each expose three variants.")
 		return
+	for variant in range(TrainCatalog.all_passing_variants().size()):
+		var train_profile := TrainCatalog.get_passing_variant(variant)
+		if float(train_profile["speed_min"]) <= 0.0 or float(train_profile["speed_max"]) < float(train_profile["speed_min"]):
+			_fail("Moving train speed profile is invalid.")
+			return
 	if ObstacleCatalog.all_ids().size() < 4:
 		_fail("Obstacle catalog is missing variants.")
 		return
@@ -43,14 +48,15 @@ func _run() -> void:
 		if _signature(clients[client_id]) != baseline:
 			_fail("Four clients generated different initial world layouts.")
 			return
-	for generator in clients:
-		generator.update_ahead(-900.0)
-	await process_frame
-	var streamed_signature := _signature(clients[0])
-	for client_id in range(1, clients.size()):
-		if _signature(clients[client_id]) != streamed_signature:
-			_fail("Four clients diverged after streaming new segments.")
-			return
+	for step in range(1, 4):
+		for generator in clients:
+			generator.update_ahead(-900.0 - float(step) * 180.0)
+		await process_frame
+		var streamed_signature := _signature(clients[0])
+		for client_id in range(1, clients.size()):
+			if _signature(clients[client_id]) != streamed_signature:
+				_fail("Four clients diverged after streaming new segments.")
+				return
 	if clients[0].segments.size() > 10:
 		_fail("Segment recycling exceeded the bounded world window.")
 		return
