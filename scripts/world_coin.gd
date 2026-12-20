@@ -1,0 +1,39 @@
+extends Area3D
+
+var collected := false
+
+func _ready() -> void:
+	add_to_group("coins")
+	collision_layer = 2
+	collision_mask = 1
+	body_entered.connect(_on_body_entered)
+	var shape_node := CollisionShape3D.new()
+	var shape := SphereShape3D.new()
+	shape.radius = 0.55
+	shape_node.shape = shape
+	add_child(shape_node)
+	var mesh_node := MeshInstance3D.new()
+	var mesh := CylinderMesh.new()
+	mesh.top_radius = 0.38
+	mesh.bottom_radius = 0.38
+	mesh.height = 0.12
+	mesh.radial_segments = 24
+	mesh_node.mesh = mesh
+	mesh_node.rotation_degrees.x = 90
+	var material := StandardMaterial3D.new()
+	material.albedo_color = Color(1.0, 0.78, 0.12)
+	material.metallic = 0.7
+	material.roughness = 0.25
+	mesh_node.material_override = material
+	add_child(mesh_node)
+
+func _process(delta: float) -> void:
+	rotate_y(delta * 2.5)
+
+func _on_body_entered(body: Node3D) -> void:
+	if collected or not body.is_in_group("players"):
+		return
+	collected = true
+	if body.has_signal("coin_collected"):
+		body.coin_collected.emit()
+	queue_free()
