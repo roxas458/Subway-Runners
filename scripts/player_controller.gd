@@ -29,6 +29,7 @@ var magnet_time := 0.0
 var shield_time := 0.0
 var boost_time := 0.0
 var shield_charges := 0
+var displayed_powerup := ""
 
 func _ready() -> void:
 	name = "Runner"
@@ -67,6 +68,8 @@ func _physics_process(delta: float) -> void:
 
 	magnet_time = maxf(0.0, magnet_time - delta)
 	shield_time = maxf(0.0, shield_time - delta)
+	if shield_time == 0.0:
+		shield_charges = 0
 	boost_time = maxf(0.0, boost_time - delta)
 	forward_speed = base_speed * (1.45 if boost_time > 0.0 else 1.0)
 	if magnet_time > 0.0:
@@ -129,6 +132,22 @@ func apply_powerup(kind: String) -> void:
 
 func _powerup_seconds_left() -> float:
 	return maxf(magnet_time, maxf(shield_time, boost_time))
+
+func _update_powerup_signal() -> void:
+	var current := ""
+	var seconds_left := 0.0
+	if magnet_time > 0.0:
+		current = "magnet"
+		seconds_left = magnet_time
+	elif shield_time > 0.0:
+		current = "shield"
+		seconds_left = shield_time
+	elif boost_time > 0.0:
+		current = "boost"
+		seconds_left = boost_time
+	if current != displayed_powerup:
+		displayed_powerup = current
+		powerup_changed.emit(current, seconds_left)
 
 func _attract_nearby_coins(delta: float) -> void:
 	for coin in get_tree().get_nodes_in_group("coins"):
