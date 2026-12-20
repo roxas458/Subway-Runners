@@ -9,6 +9,7 @@ const CityBuilding = preload("res://scripts/city_building.gd")
 const Coin = preload("res://scripts/world_coin.gd")
 const Powerup = preload("res://scripts/powerup_pickup.gd")
 const CityTraffic = preload("res://scripts/city_traffic.gd")
+const StationEnvironment = preload("res://scripts/station_environment.gd")
 
 const TRACK_PALETTES := [Color(0.19, 0.22, 0.27), Color(0.24, 0.20, 0.18), Color(0.16, 0.24, 0.25), Color(0.22, 0.22, 0.29)]
 
@@ -85,6 +86,11 @@ func _create_railway(segment: Node3D) -> void:
 		segment.add_child(curb)
 
 func _create_city_block(segment: Node3D, segment_z: float) -> void:
+	var is_station := segment_index > 2 and segment_index % 4 == 0
+	if is_station:
+		var station := StationEnvironment.new()
+		station.configure(int(absf(segment_z) * 31.0) + segment_index * 101)
+		segment.add_child(station)
 	var palette := [
 		Color(0.28, 0.38, 0.48),
 		Color(0.48, 0.39, 0.32),
@@ -99,7 +105,7 @@ func _create_city_block(segment: Node3D, segment_z: float) -> void:
 		segment.add_child(building)
 		building.configure(width, height, SEGMENT_LENGTH, palette[rng.randi_range(0, palette.size() - 1)], int(absf(segment_z) * 13.0) + int(side * 100.0))
 		_create_streetlight(segment, side)
-		if rng.randf() < 0.72:
+		if not is_station and rng.randf() < 0.72:
 			var traffic := CityTraffic.new()
 			traffic.configure(int(absf(segment_z) * 29.0) + segment_index * 17, side)
 			segment.add_child(traffic)
