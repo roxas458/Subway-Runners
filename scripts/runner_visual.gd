@@ -13,6 +13,8 @@ var accent_material: StandardMaterial3D
 var dark_material: StandardMaterial3D
 var skin_material: StandardMaterial3D
 var shoe_material: StandardMaterial3D
+var requested_jacket_color := Color(0.06, 0.55, 0.82)
+var requested_accent_color := Color(1.0, 0.72, 0.12)
 var dust_particles: CPUParticles3D
 var bone_ids := {}
 var base_bone_rests := {}
@@ -97,6 +99,8 @@ func _animation_clip_name() -> String:
 	return mode
 
 func apply_skin(jacket_color: Color, accent_color: Color) -> void:
+	requested_jacket_color = jacket_color
+	requested_accent_color = accent_color
 	if is_instance_valid(jacket_material):
 		jacket_material.albedo_color = jacket_color
 	if is_instance_valid(accent_material):
@@ -283,7 +287,9 @@ func _build_model() -> void:
 	dust_mesh.material = dust_material
 	dust_particles.mesh = dust_mesh
 	motion_root.add_child(dust_particles)
-	animation_player.play("run")
+	apply_skin(requested_jacket_color, requested_accent_color)
+	apply_character_style(style_id)
+	animation_player.play(_animation_clip_name())
 
 
 func _build_character_variants() -> void:
