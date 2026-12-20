@@ -20,6 +20,8 @@ func load_profile() -> void:
 		config = ConfigFile.new()
 		config.set_value("profile", "coins", 0)
 		config.set_value("profile", "best_distance", 0)
+		config.set_value("profile", "runs_completed", 0)
+		config.set_value("profile", "lifetime_coins", 0)
 		config.set_value("profile", "selected_skin", "runner")
 		config.set_value("profile", "unlocked_skins", PackedStringArray(["runner"]))
 		config.set_value("settings", "music", true)
@@ -41,7 +43,10 @@ func get_best_distance() -> int:
 	return int(config.get_value("profile", "best_distance", 0))
 
 func save_run(distance: int, earned_coins: int) -> void:
-	config.set_value("profile", "coins", get_coins() + maxi(0, earned_coins))
+	var safe_earned := maxi(0, earned_coins)
+	config.set_value("profile", "coins", get_coins() + safe_earned)
+	config.set_value("profile", "lifetime_coins", int(config.get_value("profile", "lifetime_coins", 0)) + safe_earned)
+	config.set_value("profile", "runs_completed", int(config.get_value("profile", "runs_completed", 0)) + 1)
 	config.set_value("profile", "best_distance", maxi(get_best_distance(), distance))
 	save_profile()
 
