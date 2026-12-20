@@ -134,6 +134,7 @@ func _create_track_objects(segment: Node3D) -> void:
 		var obstacle_z := -rng.randf_range(8.0, SEGMENT_LENGTH - 3.0)
 		if rng.randf() < 0.20:
 			var train := TrainObstacle.new()
+			train.configure(rng.randi_range(0, 2))
 			train.position = Vector3((obstacle_lane - 1) * LANE_WIDTH, 0.0, obstacle_z)
 			segment.add_child(train)
 		else:
