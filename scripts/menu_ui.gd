@@ -349,7 +349,7 @@ func set_lobby_state(summary: String, all_ready: bool, roster_text: String = "")
 		lobby_state_label.text = summary + (" · ALL READY" if all_ready else " · WAITING")
 	if is_instance_valid(lobby_roster_label) and not roster_text.is_empty():
 		lobby_roster_label.text = roster_text
-(message: String, invite_code: String = "") -> void:
+func set_network_status(message: String, invite_code: String = "") -> void:
 	if is_instance_valid(network_status_label):
 		network_status_label.text = message
 	if is_instance_valid(invite_code_label) and not invite_code.is_empty():
