@@ -28,7 +28,33 @@ func configure(width: float, height: float, depth: float, tint: Color, seed_valu
 		_add_box(Vector3(0.14, height, 0.16), Vector3(side * (width * 0.5 - 0.10), height * 0.5, -depth * 0.5 - 0.08), trim)
 
 	_add_batched_windows(width, height, depth, seed_value)
+	_add_facade_rhythm(width, height, depth, seed_value)
 	_add_rooftop_detail(width, height, depth, seed_value)
+
+func _add_facade_rhythm(width: float, height: float, depth: float, seed_value: int) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed_value + 271
+	var trim := _trim_material()
+	var accent := StandardMaterial3D.new()
+	accent.albedo_color = Color(0.82, 0.72, 0.54) if seed_value % 2 == 0 else Color(0.30, 0.66, 0.76)
+	accent.roughness = 0.72
+	for side in [-1.0, 1.0]:
+		for column in range(2):
+			var x := side * (width * 0.5 - 0.28)
+			var z := -depth * 0.5 + (float(column) + 0.5) * depth / 2.0
+			_add_box(Vector3(0.12, height * 0.92, 0.16), Vector3(x, height * 0.5, z), trim)
+		for floor_index in range(maxi(1, int(height / 4.0))):
+			var y := 2.1 + float(floor_index) * 3.8
+			if y < height - 0.5:
+				_add_box(Vector3(width + 0.08, 0.09, depth + 0.08), Vector3(0, y, 0), trim)
+	if rng.randf() > 0.35:
+		var sign := MeshInstance3D.new()
+		var sign_mesh := BoxMesh.new()
+		sign_mesh.size = Vector3(width * 0.52, 0.72, 0.12)
+		sign.mesh = sign_mesh
+		sign.position = Vector3(0, minf(height - 1.0, 3.1), depth * 0.5 + 0.12)
+		sign.material_override = accent
+		add_child(sign)
 
 func _add_batched_windows(width: float, height: float, depth: float, seed_value: int) -> void:
 	var rng := RandomNumberGenerator.new()
@@ -43,6 +69,7 @@ func _add_batched_windows(width: float, height: float, depth: float, seed_value:
 			var x := -width * 0.5 + 0.82 + column * 1.42
 			var y := 1.05 + row * 2.2
 			transforms.append(Transform3D(Basis(), Vector3(x, y, depth * 0.5 + 0.045)))
+			transforms.append(Transform3D(Basis(Vector3.UP, PI), Vector3(x, y, -depth * 0.5 - 0.045)))
 			if row % 3 == 1 and column % 2 == 0:
 				_add_box(Vector3(0.76, 0.08, 0.28), Vector3(x, y - 0.48, depth * 0.5 + 0.15), _trim_material())
 	var window_mesh := BoxMesh.new()
