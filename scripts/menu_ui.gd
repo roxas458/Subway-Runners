@@ -28,6 +28,7 @@ var skin_name_label: Label
 var skin_status_label: Label
 var skin_action_button: Button
 var preview_visual: Node3D
+var preview_rotation_speed := 0.22
 var skin_index := 0
 var skin_ids: Array[String] = ["runner", "neon", "sunset", "forest"]
 var music_toggle: CheckButton
@@ -44,6 +45,10 @@ var lobby_ready_toggle := false
 
 func _ready() -> void:
 	layer = 20
+
+func _process(delta: float) -> void:
+	if is_instance_valid(preview_visual) and menu_root.visible:
+		preview_visual.rotation.y += delta * preview_rotation_speed
 
 func setup(profile: RefCounted) -> void:
 	save_data = profile
@@ -295,6 +300,8 @@ func _refresh_menu() -> void:
 		skin_status_label.add_theme_color_override("font_color", Color(0.56, 0.82, 0.98))
 	if is_instance_valid(preview_visual):
 		preview_visual.apply_skin(skin["jacket"], skin["accent"])
+		preview_visual.apply_character_style(skin_id)
+		preview_visual.set_mode("idle")
 	if is_instance_valid(skin_action_button):
 		if not unlocked:
 			skin_action_button.text = "UNLOCK · %d COINS" % int(skin["price"])
