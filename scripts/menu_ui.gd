@@ -9,6 +9,11 @@ const SaveData = preload("res://scripts/save_data.gd")
 
 var save_data: RefCounted
 var menu_root: Control
+var main_frame: PanelContainer
+var hero_grid: GridContainer
+var preview_card: PanelContainer
+var preview_container: SubViewportContainer
+var action_grid: GridContainer
 var modal_panel: PanelContainer
 var result_panel: PanelContainer
 var coin_label: Label
@@ -26,6 +31,7 @@ func _ready() -> void:
 
 func setup(profile: RefCounted) -> void:
 	save_data = profile
+	skin_index = maxi(0, skin_ids.find(save_data.get_selected_skin()))
 	_build_interface()
 	_refresh_menu()
 
@@ -43,7 +49,8 @@ func _build_interface() -> void:
 	menu_root = Control.new()
 	menu_root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	root.add_child(menu_root)
-	var frame := PanelContainer.new()
+	main_frame = PanelContainer.new()
+	var frame := main_frame
 	frame.anchor_left = 0.5
 	frame.anchor_top = 0.5
 	frame.anchor_right = 0.5
@@ -77,17 +84,20 @@ func _build_interface() -> void:
 	var subtitle := _label("RUN THE CITY. BEAT YOUR RECORD.", 13, Color(0.42, 0.77, 0.91))
 	layout.add_child(subtitle)
 
-	var hero := HBoxContainer.new()
-	hero.add_theme_constant_override("separation", 24)
-	hero.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	layout.add_child(hero)
-	_build_preview(hero)
+	var hero_grid := GridContainer.new()
+	self.hero_grid = hero_grid
+	hero_grid.columns = 2
+	hero_grid.add_theme_constant_override("h_separation", 24)
+	hero_grid.add_theme_constant_override("v_separation", 12)
+	hero_grid.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	layout.add_child(hero_grid)
+	_build_preview(hero_grid)
 
 	var character_column := VBoxContainer.new()
 	character_column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	character_column.alignment = BoxContainer.ALIGNMENT_CENTER
 	character_column.add_theme_constant_override("separation", 12)
-	hero.add_child(character_column)
+	hero_grid.add_child(character_column)
 	character_column.add_child(_label("YOUR RUNNER", 13, Color(0.48, 0.75, 0.88)))
 	skin_name_label = _label("STREET RUNNER", 27, Color.WHITE)
 	character_column.add_child(skin_name_label)
@@ -107,22 +117,24 @@ func _build_interface() -> void:
 	character_column.add_child(equip)
 	character_column.add_child(_label("Collect coins during runs to unlock new looks.", 12, Color(0.58, 0.68, 0.78)))
 
-	var buttons := HBoxContainer.new()
-	buttons.add_theme_constant_override("separation", 12)
-	layout.add_child(buttons)
+	action_grid = GridContainer.new()
+	action_grid.columns = 4
+	action_grid.add_theme_constant_override("h_separation", 12)
+	action_grid.add_theme_constant_override("v_separation", 10)
+	layout.add_child(action_grid)
 	var play := _button("▶   START RUN", Vector2(230, 58), true)
 	play.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	play.pressed.connect(func(): play_requested.emit())
-	buttons.add_child(play)
+	action_grid.add_child(play)
 	var shop := _button("SHOP", Vector2(125, 58))
 	shop.pressed.connect(_open_shop)
-	buttons.add_child(shop)
+	action_grid.add_child(shop)
 	var settings := _button("SETTINGS", Vector2(145, 58))
 	settings.pressed.connect(_open_settings)
-	buttons.add_child(settings)
-	var coop := _button("CO-OP  ·  SOON", Vector2(165, 58))
-	coop.disabled = true
-	buttons.add_child(coop)
+	action_grid.add_child(settings)
+	var coop := _button("CO-OP", Vector2(165, 58))
+	coop.pressed.connect(_open_coop_preview)
+	action_grid.add_child(coop)
 
 	modal_panel = PanelContainer.new()
 	modal_panel.set_anchors_preset(Control.PRESET_CENTER)
@@ -140,20 +152,20 @@ func _build_interface() -> void:
 	root.add_child(result_panel)
 	result_panel.hide()
 
-func _build_preview(parent: HBoxContainer) -> void:
-	var preview_card := PanelContainer.new()
+func _build_preview(parent: GridContainer) -> void:
+	preview_card = PanelContainer.new()
 	preview_card.custom_minimum_size = Vector2(300, 290)
 	preview_card.add_theme_stylebox_override("panel", _panel_style(Color(0.06, 0.14, 0.22, 0.85), Color(0.16, 0.42, 0.58, 0.7), 18))
 	parent.add_child(preview_card)
-	var viewport_container := SubViewportContainer.new()
-	viewport_container.stretch = true
-	viewport_container.custom_minimum_size = Vector2(280, 270)
-	preview_card.add_child(viewport_container)
+	preview_container = SubViewportContainer.new()
+	preview_container.stretch = true
+	preview_container.custom_minimum_size = Vector2(280, 270)
+	preview_card.add_child(preview_container)
 	var viewport := SubViewport.new()
 	viewport.size = Vector2i(320, 300)
 	viewport.transparent_bg = true
 	viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
-	viewport_container.add_child(viewport)
+	preview_container.add_child(viewport)
 	var world := Node3D.new()
 	viewport.add_child(world)
 	var camera := Camera3D.new()
@@ -241,6 +253,16 @@ func _shop_skin_action(skin_id: String) -> void:
 	skin_index = skin_ids.find(skin_id)
 	_open_shop()
 	_refresh_menu()
+
+func _open_coop_preview() -> void:
+	_clear_modal()
+	var content := _modal_content("CO-OP RUNS", "Cooperative play is being prepared for the next networking milestone.")
+	content.add_child(_label("PLANNED FOR 2–4 PLAYERS", 19, Color(0.38, 0.82, 1.0)))
+	content.add_child(_label("• Private rooms and invite codes", 15, Color.WHITE))
+	content.add_child(_label("• Shared runs and synchronized distance", 15, Color.WHITE))
+	content.add_child(_label("• Friend lobby and ready status", 15, Color.WHITE))
+	content.add_child(_label("Online play is not active in this version.", 13, Color(0.62, 0.72, 0.82)))
+	_add_close_button(content)
 
 func _open_settings() -> void:
 	_clear_modal()
@@ -402,3 +424,23 @@ func _panel_style(fill: Color, border_color: Color, radius: int) -> StyleBoxFlat
 	style.content_margin_top = 8
 	style.content_margin_bottom = 8
 	return style
+
+func _notification(what: int) -> void:
+	if what != NOTIFICATION_RESIZED or not is_instance_valid(main_frame):
+		return
+	var viewport_size := get_viewport().get_visible_rect().size
+	var half_width := minf(500.0, viewport_size.x * 0.46)
+	var half_height := minf(315.0, viewport_size.y * 0.46)
+	main_frame.offset_left = -half_width
+	main_frame.offset_right = half_width
+	main_frame.offset_top = -half_height
+	main_frame.offset_bottom = half_height
+	var compact := viewport_size.x < 760.0
+	if is_instance_valid(hero_grid):
+		hero_grid.columns = 1 if compact else 2
+	if is_instance_valid(preview_card):
+		preview_card.custom_minimum_size = Vector2(210, 175) if compact else Vector2(300, 290)
+	if is_instance_valid(preview_container):
+		preview_container.custom_minimum_size = Vector2(190, 160) if compact else Vector2(280, 270)
+	if is_instance_valid(action_grid):
+		action_grid.columns = 2 if compact else 4
