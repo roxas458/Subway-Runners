@@ -259,7 +259,9 @@ func _process(delta: float) -> void:
 		return
 	var position := local_player.global_position
 	var yaw := local_player.global_rotation.y
-	var velocity := local_player.velocity if local_player is CharacterBody3D else Vector3.ZERO
+	var velocity: Vector3 = Vector3.ZERO
+	if local_player is CharacterBody3D:
+		velocity = (local_player as CharacterBody3D).velocity
 	var lane := int(local_player.get("lane"))
 	var animation_mode := "run"
 	var visual_node = local_player.get("visual")
