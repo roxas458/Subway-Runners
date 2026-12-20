@@ -160,6 +160,16 @@ func _build_preview(parent: GridContainer) -> void:
 	preview_card.custom_minimum_size = Vector2(300, 290)
 	preview_card.add_theme_stylebox_override("panel", _panel_style(Color(0.06, 0.14, 0.22, 0.85), Color(0.16, 0.42, 0.58, 0.7), 18))
 	parent.add_child(preview_card)
+	if DisplayServer.get_name() == "headless":
+		var fallback := ColorRect.new()
+		fallback.color = Color(0.08, 0.20, 0.30, 0.9)
+		fallback.custom_minimum_size = Vector2(280, 270)
+		preview_card.add_child(fallback)
+		var fallback_label := _label("3D RUNNER PREVIEW", 16, Color(0.55, 0.85, 1.0))
+		fallback_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		fallback_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		fallback.add_child(fallback_label)
+		return
 	preview_container = SubViewportContainer.new()
 	preview_container.stretch = true
 	preview_container.custom_minimum_size = Vector2(280, 270)
@@ -173,9 +183,9 @@ func _build_preview(parent: GridContainer) -> void:
 	viewport.add_child(world)
 	var camera := Camera3D.new()
 	camera.position = Vector3(0, 1.45, 4.2)
-	camera.look_at(Vector3(0, 1.0, 0), Vector3.UP)
 	camera.fov = 42.0
 	world.add_child(camera)
+	camera.look_at(Vector3(0, 1.0, 0), Vector3.UP)
 	var key_light := DirectionalLight3D.new()
 	key_light.rotation_degrees = Vector3(-28, -25, 0)
 	key_light.light_energy = 1.5
