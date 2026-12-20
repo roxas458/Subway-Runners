@@ -1,6 +1,6 @@
 extends CharacterBody3D
 
-signal coin_collected
+signal coin_collected(coin_id: String)
 signal crashed
 signal powerup_changed(kind: String, seconds_left: float)
 
@@ -113,6 +113,18 @@ func _physics_process(delta: float) -> void:
 	if camera:
 		camera.position = Vector3(0, 5.4, 10.5)
 		camera.look_at(global_position + Vector3(0, 1.0, -6.0), Vector3.UP)
+
+func try_collect_coin(coin: Area3D) -> void:
+	if not is_instance_valid(coin) or bool(coin.get("collected")):
+		return
+	var coin_id := str(coin.get("network_id"))
+	var managers := get_tree().get_nodes_in_group("network_manager")
+	if not managers.is_empty() and managers[0].room_active:
+		managers[0].request_coin_claim(coin_id)
+		return
+	coin.collected = true
+	coin_collected.emit(coin_id)
+	coin.queue_free()
 
 func apply_skin(jacket_color: Color, accent_color: Color) -> void:
 	if is_instance_valid(visual):
