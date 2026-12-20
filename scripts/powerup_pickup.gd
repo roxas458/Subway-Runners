@@ -1,0 +1,52 @@
+extends Area3D
+## Collectible temporary ability pickup: magnet, shield, or boost.
+
+var powerup_type := "magnet"
+var collected := false
+
+func configure(kind: String) -> void:
+	powerup_type = kind
+
+func _ready() -> void:
+	add_to_group("powerups")
+	collision_layer = 4
+	collision_mask = 1
+	body_entered.connect(_on_body_entered)
+	var shape_node := CollisionShape3D.new()
+	var shape := SphereShape3D.new()
+	shape.radius = 0.72
+	shape_node.shape = shape
+	add_child(shape_node)
+	var pickup := MeshInstance3D.new()
+	var mesh := SphereMesh.new()
+	mesh.radius = 0.42
+	mesh.height = 0.84
+	pickup.mesh = mesh
+	var material := StandardMaterial3D.new()
+	match powerup_type:
+		"magnet":
+			material.albedo_color = Color(0.25, 0.75, 1.0)
+			material.emission_enabled = true
+			material.emission = Color(0.05, 0.3, 0.8)
+		"shield":
+			material.albedo_color = Color(0.35, 1.0, 0.55)
+			material.emission_enabled = true
+			material.emission = Color(0.05, 0.55, 0.18)
+		"boost":
+			material.albedo_color = Color(1.0, 0.45, 0.12)
+			material.emission_enabled = true
+			material.emission = Color(0.8, 0.12, 0.02)
+	pickup.material_override = material
+	add_child(pickup)
+
+func _process(delta: float) -> void:
+	rotate_y(delta * 2.8)
+	position.y += sin(Time.get_ticks_msec() * 0.003) * delta * 0.18
+
+func _on_body_entered(body: Node3D) -> void:
+	if collected or not body.is_in_group("players"):
+		return
+	collected = true
+	if body.has_method("apply_powerup"):
+		body.apply_powerup(powerup_type)
+	queue_free()
