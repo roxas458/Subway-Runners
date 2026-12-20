@@ -9,6 +9,8 @@ var left_leg: MeshInstance3D
 var right_leg: MeshInstance3D
 var run_time := 0.0
 var mode := "run"
+var jacket_material: StandardMaterial3D
+var accent_material: StandardMaterial3D
 
 func _ready() -> void:
 	_build_model()
@@ -48,18 +50,24 @@ func set_mode(next_mode: String) -> void:
 	elif mode == "slide":
 		torso.position.y = 0.72
 
+func apply_skin(jacket_color: Color, accent_color: Color) -> void:
+	if is_instance_valid(jacket_material):
+		jacket_material.albedo_color = jacket_color
+	if is_instance_valid(accent_material):
+		accent_material.albedo_color = accent_color
+
 func _build_model() -> void:
-	var jacket := _material(Color(0.06, 0.55, 0.82), 0.72)
+	jacket_material = _material(Color(0.06, 0.55, 0.82), 0.72)
 	var dark := _material(Color(0.08, 0.10, 0.15), 0.82)
 	var skin := _material(Color(0.78, 0.54, 0.38), 0.9)
-	var accent := _material(Color(1.0, 0.72, 0.12), 0.55)
+	accent_material = _material(Color(1.0, 0.72, 0.12), 0.55)
 
-	torso = _part(BoxMesh.new(), Vector3(0, 1.02, 0), Vector3(0.66, 0.72, 0.34), jacket)
+	torso = _part(BoxMesh.new(), Vector3(0, 1.02, 0), Vector3(0.66, 0.72, 0.34), jacket_material)
 	head = _part(SphereMesh.new(), Vector3(0, 1.58, -0.015), Vector3(0.38, 0.42, 0.38), skin)
 	_part(SphereMesh.new(), Vector3(0, 1.73, 0), Vector3(0.40, 0.23, 0.40), dark)
-	_part(BoxMesh.new(), Vector3(0, 1.78, -0.07), Vector3(0.48, 0.10, 0.48), accent)
-	left_arm = _limb(Vector3(-0.43, 1.05, 0), jacket)
-	right_arm = _limb(Vector3(0.43, 1.05, 0), jacket)
+	_part(BoxMesh.new(), Vector3(0, 1.78, -0.07), Vector3(0.48, 0.10, 0.48), accent_material)
+	left_arm = _limb(Vector3(-0.43, 1.05, 0), jacket_material)
+	right_arm = _limb(Vector3(0.43, 1.05, 0), jacket_material)
 	left_leg = _limb(Vector3(-0.18, 0.43, 0), dark)
 	right_leg = _limb(Vector3(0.18, 0.43, 0), dark)
 
