@@ -36,6 +36,7 @@ var invite_code_label: Label
 var address_input: LineEdit
 var port_input: SpinBox
 var lobby_state_label: Label
+var lobby_roster_label: Label
 var ready_button: Button
 var lobby_ready_toggle := false
 
@@ -151,8 +152,8 @@ func _build_interface() -> void:
 
 	modal_panel = PanelContainer.new()
 	modal_panel.set_anchors_preset(Control.PRESET_CENTER)
-	modal_panel.size = Vector2(620, 500)
-	modal_panel.position = Vector2(-310, -250)
+	modal_panel.size = Vector2(620, 580)
+	modal_panel.position = Vector2(-310, -290)
 	modal_panel.add_theme_stylebox_override("panel", _panel_style(Color(0.035, 0.075, 0.13, 0.99), Color(0.16, 0.62, 0.82, 0.9), 20))
 	root.add_child(modal_panel)
 	modal_panel.hide()
@@ -296,6 +297,9 @@ func _open_coop_preview() -> void:
 	content.add_child(network_status_label)
 	lobby_state_label = _label("Lobby · waiting for players", 13, Color(0.62, 0.88, 0.76))
 	content.add_child(lobby_state_label)
+	lobby_roster_label = _label("🔵 PLAYER 1 · Street Runner · READY", 12, Color(0.84, 0.91, 0.98))
+	lobby_roster_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	content.add_child(lobby_roster_label)
 	ready_button = _button("MARK READY", Vector2(190, 44), true)
 	ready_button.pressed.connect(_toggle_lobby_ready)
 	content.add_child(ready_button)
@@ -340,9 +344,11 @@ func set_ready_button_state(value: bool) -> void:
 	if is_instance_valid(ready_button):
 		ready_button.text = "READY ✓" if value else "MARK READY"
 
-func set_lobby_state(summary: String, all_ready: bool) -> void:
+func set_lobby_state(summary: String, all_ready: bool, roster_text: String = "") -> void:
 	if is_instance_valid(lobby_state_label):
 		lobby_state_label.text = summary + (" · ALL READY" if all_ready else " · WAITING")
+	if is_instance_valid(lobby_roster_label) and not roster_text.is_empty():
+		lobby_roster_label.text = roster_text
 (message: String, invite_code: String = "") -> void:
 	if is_instance_valid(network_status_label):
 		network_status_label.text = message
