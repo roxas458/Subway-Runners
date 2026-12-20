@@ -42,6 +42,8 @@ var lobby_state_label: Label
 var lobby_roster_label: Label
 var ready_button: Button
 var lobby_ready_toggle := false
+var menu_animation_tween: Tween
+var ui_audio_player: AudioStreamPlayer
 
 func _ready() -> void:
 	layer = 20
@@ -52,6 +54,7 @@ func _process(delta: float) -> void:
 
 func setup(profile: RefCounted) -> void:
 	save_data = profile
+	_setup_ui_audio()
 	skin_index = maxi(0, skin_ids.find(save_data.get_selected_skin()))
 	_build_interface()
 	_refresh_menu()
@@ -145,7 +148,7 @@ func _build_interface() -> void:
 	character_column.add_child(_label("Collect coins during runs to unlock new looks.", 12, Color(0.58, 0.68, 0.78)))
 
 	action_grid = GridContainer.new()
-	action_grid.columns = 5
+	action_grid.columns = 7
 	action_grid.add_theme_constant_override("h_separation", 12)
 	action_grid.add_theme_constant_override("v_separation", 10)
 	layout.add_child(action_grid)
@@ -159,10 +162,16 @@ func _build_interface() -> void:
 	var shop := _button("SHOP", Vector2(115, 58))
 	shop.pressed.connect(_open_shop)
 	action_grid.add_child(shop)
+	var profile := _button("PROFILE", Vector2(120, 58))
+	profile.pressed.connect(_open_profile)
+	action_grid.add_child(profile)
+	var achievements := _button("AWARDS", Vector2(120, 58))
+	achievements.pressed.connect(_open_achievements)
+	action_grid.add_child(achievements)
 	var settings := _button("SETTINGS", Vector2(130, 58))
 	settings.pressed.connect(_open_settings)
 	action_grid.add_child(settings)
-	var coop := _button("CO-OP", Vector2(165, 58))
+	var coop := _button("CO-OP", Vector2(135, 58))
 	coop.pressed.connect(_open_coop_preview)
 	action_grid.add_child(coop)
 
@@ -402,6 +411,78 @@ func _shop_skin_action(skin_id: String) -> void:
 	_open_shop()
 	_refresh_menu()
 
+func _open_profile() -> void:
+	_clear_modal()
+	var content := _modal_content("RUNNER PROFILE", "Your progress across every run.")
+	var card := PanelContainer.new()
+	card.add_theme_stylebox_override("panel", _panel_style(Color(0.055, 0.13, 0.21, 0.96), Color(0.18, 0.58, 0.78, 0.8), 16))
+	content.add_child(card)
+	var stats := GridContainer.new()
+	stats.columns = 2
+	stats.add_theme_constant_override("h_separation", 20)
+	stats.add_theme_constant_override("v_separation", 14)
+	card.add_child(stats)
+	_add_stat(stats, "TOTAL COINS", str(save_data.get_coins()))
+	_add_stat(stats, "BEST DISTANCE", "%d m" % save_data.get_best_distance())
+	_add_stat(stats, "RUNS COMPLETED", str(int(save_data.config.get_value("profile", "runs_completed", 0))))
+	_add_stat(stats, "OUTFITS OWNED", str(save_data.get_unlocked_skins().size()))
+	content.add_child(_label("ACTIVE RUNNER  ·  %s" % SaveData.SKINS[save_data.get_selected_skin()]["name"], 14, Color(0.46, 0.84, 0.98)))
+	_add_close_button(content)
+
+func _add_stat(parent: GridContainer, heading: String, value: String) -> void:
+	var cell := VBoxContainer.new()
+	cell.add_child(_label(heading, 10, Color(0.48, 0.72, 0.84)))
+	cell.add_child(_label(value, 23, Color.WHITE))
+	parent.add_child(cell)
+
+func _open_achievements() -> void:
+	_clear_modal()
+	var content := _modal_content("ACHIEVEMENTS", "Milestones earned during your subway runs.")
+	var best := save_data.get_best_distance()
+	var runs := int(save_data.config.get_value("profile", "runs_completed", 0))
+	var total_coins := int(save_data.config.get_value("profile", "lifetime_coins", 0))
+	var unlocked := save_data.get_unlocked_skins().size()
+	var achievements := [
+		["FIRST STEPS", "Complete your first run", runs >= 1],
+		["CITY EXPLORER", "Travel 1,000 metres in one run", best >= 1000],
+		["LONG DISTANCE", "Travel 5,000 metres in one run", best >= 5000],
+		["COIN COLLECTOR", "Collect 500 coins across runs", total_coins >= 500],
+		["STYLE ICON", "Unlock all four runner outfits", unlocked >= 4]
+	]
+	for achievement in achievements:
+		var row := HBoxContainer.new()
+		content.add_child(row)
+		var state := "UNLOCKED  ✓" if achievement[2] else "LOCKED"
+		var color := Color(0.44, 0.91, 0.68) if achievement[2] else Color(0.56, 0.66, 0.75)
+		var details := VBoxContainer.new()
+		details.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		details.add_child(_label(achievement[0], 14, Color.WHITE))
+		details.add_child(_label(achievement[1], 11, Color(0.58, 0.72, 0.82)))
+		row.add_child(details)
+		row.add_child(_label(state, 11, color))
+	_add_close_button(content)
+
+func _setup_ui_audio() -> void:
+	ui_audio_player = AudioStreamPlayer.new()
+	var audio := AudioStreamWAV.new()
+	audio.format = AudioStreamWAV.FORMAT_16_BITS
+	audio.mix_rate = 22050
+	audio.stereo = false
+	var samples := PackedByteArray()
+	for index in range(1102):
+		var envelope := 1.0 - float(index) / 1102.0
+		var sample := sin(TAU * 660.0 * float(index) / 22050.0) * envelope * 0.12
+		var value := int(clampi(int(sample * 32767.0), -32768, 32767))
+		samples.append(value & 0xff)
+		samples.append((value >> 8) & 0xff)
+	audio.data = samples
+	ui_audio_player.stream = audio
+	add_child(ui_audio_player)
+
+func _play_ui_sound() -> void:
+	if bool(save_data.get_setting("sound", true)) and is_instance_valid(ui_audio_player):
+		ui_audio_player.play()
+
 func _open_coop_preview() -> void:
 	_clear_modal()
 	var content := _modal_content("CO-OP RUNS", "Host a room or join with a six-character online room code or direct IP.")
@@ -616,6 +697,7 @@ func _label(text_value: String, font_size: int, tint: Color) -> Label:
 
 func _button(text_value: String, minimum: Vector2, primary: bool = false) -> Button:
 	var button := Button.new()
+	button.pressed.connect(_play_ui_sound)
 	button.text = text_value
 	button.custom_minimum_size = minimum
 	button.add_theme_font_size_override("font_size", 15 if primary else 13)
@@ -677,7 +759,7 @@ func _on_viewport_resized() -> void:
 				action_button.custom_minimum_size = Vector2(maxf(118.0, (viewport_size.x - 100.0) * 0.5), 48)
 		else:
 			for action_index in range(action_grid.get_child_count()):
-				action_grid.get_child(action_index).custom_minimum_size = [Vector2(220, 58), Vector2(130, 58), Vector2(115, 58), Vector2(130, 58), Vector2(145, 58)][action_index]
+				action_grid.get_child(action_index).custom_minimum_size = [Vector2(220, 58), Vector2(130, 58), Vector2(115, 58), Vector2(120, 58), Vector2(120, 58), Vector2(130, 58), Vector2(135, 58)][action_index]
 
 func _submit_join_request() -> void:
 	var address := address_input.text.strip_edges()
