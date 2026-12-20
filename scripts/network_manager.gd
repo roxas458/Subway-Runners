@@ -336,6 +336,8 @@ func submit_run_result(distance: int, coins: int) -> void:
 func _record_run_result(peer_id: int, distance: int, coins: int) -> void:
 	player_results[peer_id] = {"distance": distance, "coins": coins}
 	run_results_changed.emit(player_results.duplicate(true))
+	if dedicated_server and peer_id == local_peer_id:
+		authoritative_state_received.emit(distance, coins)
 
 func report_local_crash() -> void:
 	if not room_active or dedicated_server:
