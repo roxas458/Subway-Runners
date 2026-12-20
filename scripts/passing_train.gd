@@ -85,3 +85,11 @@ func pool_activate() -> void:
 	_time = 0.0
 	process_mode = Node.PROCESS_MODE_INHERIT
 	visible = true
+
+func reset_for_reuse(seed_value: int, side: float) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed_value
+	var speed_ranges := [Vector2(7.0, 9.0), Vector2(10.0, 13.0), Vector2(8.0, 10.0)]
+	speed = rng.randf_range(speed_ranges[train_variant].x, speed_ranges[train_variant].y)
+	position = Vector3(side * 7.35, 0.0, -35.0)
+	_time = 0.0
