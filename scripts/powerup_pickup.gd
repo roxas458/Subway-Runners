@@ -57,3 +57,25 @@ func _on_body_entered(body: Node3D) -> void:
 	if body.has_method("apply_powerup"):
 		body.apply_powerup(powerup_type)
 	queue_free()
+
+func pool_deactivate() -> void:
+	collected = true
+	monitoring = false
+	monitorable = false
+	collision_layer = 0
+	collision_mask = 0
+	remove_from_group("powerups")
+	process_mode = Node.PROCESS_MODE_DISABLED
+	visible = false
+
+func pool_activate() -> void:
+	collected = false
+	base_height = position.y
+	monitoring = true
+	monitorable = true
+	collision_layer = 4
+	collision_mask = 1
+	add_to_group("powerups")
+	process_mode = Node.PROCESS_MODE_INHERIT
+	visible = true
+	network_id = ""
