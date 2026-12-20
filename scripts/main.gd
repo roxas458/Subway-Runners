@@ -234,4 +234,4 @@ func _on_lobby_state_changed(summary: String, all_ready: bool, roster_text: Stri
 
 func _on_lobby_opened() -> void:
 	menu_ui.set_ready_button_state(network_manager.local_ready)
-	menu_ui.set_lobby_state("Lobby · %d/4 players" % network_manager.get_player_count(), network_manager.is_lobby_all_ready(), "")
+	menu_ui.set_lobby_state("Lobby · %d/4 players" % network_manager.get_player_count(), network_manager.is_lobby_all_ready(), network_manager.get_lobby_roster_text())
