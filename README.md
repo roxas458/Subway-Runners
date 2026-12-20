@@ -36,6 +36,7 @@ This project is independent and does not contain Subway Surfers source code, cha
 - Obstacle catalog with jump-over barriers, crates, slide-under signal gates and train obstacles
 - Distance-based difficulty profiles controlling obstacle density, train frequency, coin trails and power-up placement
 - Seeded station, express-train and track-maintenance world events
+- Four procedural segment layouts: standard, staggered, express corridor and maintenance weave
 - A guaranteed open lane in generated obstacle patterns
 - Segment recycling that retains the existing bounded world window
 - Reusable object pools for obstacles, trains, coins and power-ups
@@ -165,7 +166,7 @@ The directory uses an in-memory room registry. Render's free web service can sle
 
 ## Validation
 
-The GitHub Actions workflow is manual-only (`workflow_dispatch`). Repository pushes do not start automatic validation or Windows builds. The workflow includes headless character, deterministic world-generation, dedicated-server and four-client multiplayer checks. The world-generation smoke test now exercises four independent generators with the same seed across repeated streaming advances, moving-train speed profiles, safe-lane continuity and bounded object-pool reuse. The workflow has not yet been executed for 0.12.1. Manual Godot gameplay checks and real-device/public-internet testing remain necessary.
+The GitHub Actions workflow is manual-only (`workflow_dispatch`). Repository pushes do not start automatic validation or Windows builds. The workflow includes headless character, deterministic world-generation, dedicated-server and four-client multiplayer checks. The world-generation smoke test now exercises four independent generators with the same seed across repeated streaming advances, moving-train speed profiles, safe-lane continuity, all four layout profiles and bounded object-pool reuse. The workflow has not yet been executed for 0.12.1. Manual Godot gameplay checks and real-device/public-internet testing remain necessary.
 
 ## License
 
@@ -174,7 +175,7 @@ Code is licensed under MIT. Any third-party assets added later will be documente
 
 ### World generation 0.12.0 (development)
 - `scripts/world_segment.gd` owns per-segment identity, seed, event and difficulty metadata.
-- `DifficultyCurve`, `ObstacleCatalog`, `TrainCatalog` and `WorldEventCatalog` separate generation policy from scene construction.
+- `DifficultyCurve`, `ObstacleCatalog`, `TrainCatalog`, `TrackLayoutCatalog` and `WorldEventCatalog` separate generation policy from scene construction.
 - Each segment uses a deterministic seed derived from the shared world seed and segment index, so clients can generate matching content even when they stream segments at different times.
 - Obstacle layouts preserve at least one unobstructed lane per obstacle row; coin trails use that lane.
 - Run `godot --headless --path . --script res://tests/world_generation_smoke.gd` to check catalog coverage, difficulty progression and repeatable segment signatures.
