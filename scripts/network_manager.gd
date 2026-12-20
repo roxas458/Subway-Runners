@@ -666,6 +666,8 @@ func client_spawn_remote(peer_id: int, skin_id: String) -> void:
 	}
 	var colors: Array = skin_colors.get(skin_id, skin_colors["runner"])
 	visual.apply_skin(colors[0], colors[1])
+	visual.apply_character_style(skin_id)
+	visual.set_mode("run")
 	var name_tag := Label3D.new()
 	name_tag.name = "NameTag"
 	name_tag.text = "RUNNER %d" % peer_id
