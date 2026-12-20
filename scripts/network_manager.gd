@@ -242,6 +242,12 @@ func _process(delta: float) -> void:
 			var factor := 1.0 - exp(-INTERPOLATION_SPEED * delta)
 			runner.global_position = runner.global_position.lerp(runner.get_meta("target_position"), factor)
 			runner.global_rotation.y = lerp_angle(runner.global_rotation.y, float(runner.get_meta("target_yaw", 0.0)), factor)
+			var visual := runner.get_child(0) as Node3D
+			if is_instance_valid(visual) and visual.has_method("set_mode"):
+				visual.call("set_mode", str(runner.get_meta("animation_mode", "run")))
+			runner.set_meta("network_velocity", runner.get_meta("target_velocity", Vector3.ZERO))
+			runner.set_meta("network_lane", runner.get_meta("target_lane", 1))
+			runner.set_meta("network_powerup", runner.get_meta("target_powerup", ""))
 	if not room_active:
 		return
 	state_timer += delta
@@ -253,10 +259,18 @@ func _process(delta: float) -> void:
 		return
 	var position := local_player.global_position
 	var yaw := local_player.global_rotation.y
+	var velocity := local_player.velocity if local_player is CharacterBody3D else Vector3.ZERO
+	var lane := int(local_player.get("lane"))
+	var animation_mode := "run"
+	var visual_node = local_player.get("visual")
+	if is_instance_valid(visual_node):
+		animation_mode = str(visual_node.get("mode"))
+	var active_powerup := str(local_player.get("displayed_powerup"))
+	var powerup_seconds := float(local_player.call("_powerup_seconds_left"))
 	if is_host:
-		rpc("client_update_remote", local_peer_id, position, yaw)
+		rpc("client_update_remote", local_peer_id, position, yaw, velocity, lane, animation_mode, active_powerup, powerup_seconds)
 	else:
-		rpc_id(1, "server_receive_state", position, yaw)
+		rpc_id(1, "server_receive_state", position, yaw, velocity, lane, animation_mode, active_powerup, powerup_seconds)
 
 func start_shared_run(world_seed: int) -> void:
 	if not is_host or not can_start_run():
@@ -459,11 +473,13 @@ func client_lobby_state(ready_ids: PackedInt32Array, total_players: int, roster_
 		rpc_id(1, "server_set_ready", true)
 
 @rpc("any_peer", "call_remote", "unreliable")
-func server_receive_state(position: Vector3, yaw: float) -> void:
+func server_receive_state(position: Vector3, yaw: float, velocity: Vector3, lane: int, animation_mode: String, active_powerup: String, powerup_seconds: float) -> void:
 	if not multiplayer.is_server():
 		return
 	var sender_id := multiplayer.get_remote_sender_id()
-	if sender_id <= 1 or not multiplayer.get_peers().has(sender_id) or not position.is_finite() or not is_finite(yaw):
+	if sender_id <= 1 or not multiplayer.get_peers().has(sender_id) or not position.is_finite() or not velocity.is_finite() or not is_finite(yaw):
+		return
+	if not ["run", "jump", "slide"].has(animation_mode) or not ["", "magnet", "shield", "boost"].has(active_powerup):
 		return
 	var safe_position := position
 	safe_position.x = clampf(safe_position.x, -3.2, 3.2)
@@ -476,8 +492,11 @@ func server_receive_state(position: Vector3, yaw: float) -> void:
 			return
 	last_positions[sender_id] = safe_position
 	last_state_ticks[sender_id] = now
-	client_update_remote(sender_id, safe_position, yaw)
-	rpc("client_update_remote", sender_id, safe_position, yaw)
+	var safe_velocity := velocity.limit_length(35.0)
+	var safe_lane := clampi(lane, 0, 2)
+	var safe_powerup_time := clampf(powerup_seconds, 0.0, 12.0)
+	client_update_remote(sender_id, safe_position, yaw, safe_velocity, safe_lane, animation_mode, active_powerup, safe_powerup_time)
+	rpc("client_update_remote", sender_id, safe_position, yaw, safe_velocity, safe_lane, animation_mode, active_powerup, safe_powerup_time)
 
 @rpc("any_peer", "call_remote", "reliable")
 func server_request_powerup_claim(powerup_id: String, kind: String) -> void:
@@ -619,15 +638,25 @@ func client_spawn_remote(peer_id: int, skin_id: String) -> void:
 	runner.set_meta("skin_id", skin_id)
 	runner.set_meta("target_position", Vector3.ZERO)
 	runner.set_meta("target_yaw", 0.0)
+	runner.set_meta("target_velocity", Vector3.ZERO)
+	runner.set_meta("target_lane", 1)
+	runner.set_meta("animation_mode", "run")
+	runner.set_meta("target_powerup", "")
+	runner.set_meta("target_powerup_seconds", 0.0)
 	runner.set_meta("alive", true)
 
 @rpc("authority", "call_remote", "unreliable")
-func client_update_remote(peer_id: int, position: Vector3, yaw: float) -> void:
+func client_update_remote(peer_id: int, position: Vector3, yaw: float, velocity: Vector3, lane: int, animation_mode: String, active_powerup: String, powerup_seconds: float) -> void:
 	var runner: Node3D = remote_runners.get(peer_id)
 	if not is_instance_valid(runner):
 		return
 	runner.set_meta("target_position", position)
 	runner.set_meta("target_yaw", yaw)
+	runner.set_meta("target_velocity", velocity)
+	runner.set_meta("target_lane", lane)
+	runner.set_meta("animation_mode", animation_mode)
+	runner.set_meta("target_powerup", active_powerup)
+	runner.set_meta("target_powerup_seconds", powerup_seconds)
 
 @rpc("authority", "call_remote", "reliable")
 func client_remove_remote(peer_id: int) -> void:
