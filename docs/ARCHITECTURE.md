@@ -12,7 +12,7 @@ Subway Runners is being organized as a set of independent gameplay and service m
 | Bootstrap | Composition root, startup and dependency wiring | `scripts/main.gd` |
 | Session | Run lifecycle, score, player/world/HUD ownership and frame updates | `scripts/session/game_session.gd` |
 | Gameplay | Input, runner movement, coin claims, timed power-ups and collisions | `scripts/gameplay/runner_input.gd`, `scripts/gameplay/runner_movement.gd`, `scripts/gameplay/collision_system.gd`, `scripts/gameplay/coin_system.gd`, `scripts/gameplay/powerup_system.gd`, `scripts/gameplay/powerup_catalog.gd`, `scripts/player_controller.gd` |
-| World | Track generation, stations, trains, traffic and pickups | `scripts/track_generator.gd`, `scripts/station_environment.gd`, related world scripts |
+| World | Seeded segments, difficulty, obstacle/train catalogs, events, stations, traffic and pickups | `scripts/track_generator.gd`, `scripts/world_segment.gd`, `scripts/gameplay/difficulty_curve.gd`, `scripts/gameplay/obstacle_catalog.gd`, `scripts/gameplay/train_catalog.gd`, `scripts/gameplay/world_event_catalog.gd` |
 | Presentation | Menus, character visuals and HUD presentation | `scripts/menu_ui.gd`, `scripts/runner_visual.gd`, `scripts/hud.gd` |
 | Profile | Coins, unlocks, progression and preferences | `scripts/save_data.gd` |
 | Audio | Music and one-shot sound effects | `scripts/music_player.gd`, `scripts/sound_manager.gd` |
@@ -43,10 +43,10 @@ Subway Runners is being organized as a set of independent gameplay and service m
 1. **Foundation (complete):** add global event bus, weak-reference service registry and document module boundaries.
 2. **Session extraction (in progress):** move run creation, teardown, score progression, world/player/HUD ownership and frame updates into `GameSession`.
 3. **Gameplay modules (in progress):** input, movement, collision policy, coin claims/magnet attraction, timed power-ups and power-up definitions are extracted; remaining work includes hazard catalogs, deeper physics validation and multiplayer simulation parity.
-4. **World modules:** isolate deterministic generation, track segments, station themes and obstacle catalogs.
+4. **World modules (0.12.0 foundation):** deterministic per-segment random streams, segment metadata, distance-based difficulty, obstacle/train catalogs and seeded station/express/maintenance events are implemented. Remaining work includes runtime parity checks, richer event behaviors and profiling on target devices.
 5. **Presentation modules:** split menu pages, profile, shop, achievements, settings and HUD from UI construction.
 6. **Online modules:** isolate room/lobby, transport, replication, server authority and reconnect/session directory. Dedicated-server mode now explicitly disables local movement prediction while a run is active; lane/jump/slide commands are submitted to the server and authoritative snapshots are applied to the local runner.
-7. **Validation:** add focused headless tests for service lifecycle, event contracts, movement physics and module boundaries; perform manual Godot and multiplayer validation. Automated source checks do not replace runtime validation.
+7. **Validation:** add focused headless tests for service lifecycle, event contracts, movement physics, deterministic world generation and module boundaries; perform manual Godot and multiplayer validation. Automated source checks do not replace runtime validation.
 
 ## Current status
 
