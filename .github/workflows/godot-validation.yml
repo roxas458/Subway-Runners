@@ -2,6 +2,8 @@ name: Godot validation
 
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
 
 jobs:
   validate:
