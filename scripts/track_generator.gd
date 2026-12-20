@@ -7,10 +7,14 @@ const Obstacle = preload("res://scripts/world_obstacle.gd")
 const TrainObstacle = preload("res://scripts/train_obstacle.gd")
 const CityBuilding = preload("res://scripts/city_building.gd")
 const Coin = preload("res://scripts/world_coin.gd")
+const Powerup = preload("res://scripts/powerup_pickup.gd")
+
+const TRACK_PALETTES := [Color(0.19, 0.22, 0.27), Color(0.24, 0.20, 0.18), Color(0.16, 0.24, 0.25), Color(0.22, 0.22, 0.29)]
 
 var segments: Array[Node3D] = []
 var next_z := 0.0
 var rng := RandomNumberGenerator.new()
+var segment_index := 0
 
 func _ready() -> void:
 	rng.randomize()
@@ -24,6 +28,7 @@ func update_ahead(player_z: float) -> void:
 			segments.pop_front().queue_free()
 
 func _create_segment(z_position: float) -> void:
+	segment_index += 1
 	var segment := Node3D.new()
 	segment.position.z = z_position
 	add_child(segment)
@@ -47,7 +52,7 @@ func _create_railway(segment: Node3D) -> void:
 	ground_mesh.size = ground_box.size
 	ground.mesh = ground_mesh
 	var ground_material := StandardMaterial3D.new()
-	ground_material.albedo_color = Color(0.19, 0.22, 0.27)
+	ground_material.albedo_color = TRACK_PALETTES[segment_index % TRACK_PALETTES.size()]
 	ground.material_override = ground_material
 	ground_body.add_child(ground)
 
@@ -123,10 +128,11 @@ func _create_streetlight(segment: Node3D, side: float) -> void:
 	segment.add_child(lamp)
 
 func _create_track_objects(segment: Node3D) -> void:
-	for obstacle_index in range(3):
+	var obstacle_count := rng.randi_range(2, 4)
+	for obstacle_index in range(obstacle_count):
 		var obstacle_lane := rng.randi_range(0, 2)
 		var obstacle_z := -rng.randf_range(8.0, SEGMENT_LENGTH - 3.0)
-		if obstacle_index == 0 and rng.randf() < 0.22:
+		if rng.randf() < 0.20:
 			var train := TrainObstacle.new()
 			train.position = Vector3((obstacle_lane - 1) * LANE_WIDTH, 0.0, obstacle_z)
 			segment.add_child(train)
@@ -135,8 +141,21 @@ func _create_track_objects(segment: Node3D) -> void:
 			obstacle.position = Vector3((obstacle_lane - 1) * LANE_WIDTH, 0.65, obstacle_z)
 			segment.add_child(obstacle)
 
-	for coin_index in range(6):
+	var coin_lane := rng.randi_range(0, 2)
+	var coin_line := rng.randf() < 0.55
+	for coin_index in range(rng.randi_range(5, 8)):
 		var coin := Coin.new()
-		var coin_lane := rng.randi_range(0, 2)
-		coin.position = Vector3((coin_lane - 1) * LANE_WIDTH, 1.15, -10.0 - coin_index * 2.0)
+		if coin_line:
+			coin.position = Vector3((coin_lane - 1) * LANE_WIDTH, 1.15, -8.0 - coin_index * 2.1)
+		else:
+			var lane_choice := rng.randi_range(0, 2)
+			coin.position = Vector3((lane_choice - 1) * LANE_WIDTH, 1.15, -8.0 - coin_index * 2.1)
 		segment.add_child(coin)
+
+	if rng.randf() < 0.34:
+		var pickup := Powerup.new()
+		var types := ["magnet", "shield", "boost"]
+		pickup.configure(types[rng.randi_range(0, types.size() - 1)])
+		var pickup_lane := rng.randi_range(0, 2)
+		pickup.position = Vector3((pickup_lane - 1) * LANE_WIDTH, 1.35, -rng.randf_range(14.0, 29.0))
+		segment.add_child(pickup)
