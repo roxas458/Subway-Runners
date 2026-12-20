@@ -3,6 +3,7 @@ extends Area3D
 
 var powerup_type := "magnet"
 var collected := false
+var network_id := ""
 var base_height := 1.35
 
 func configure(kind: String) -> void:
@@ -49,6 +50,10 @@ func _on_body_entered(body: Node3D) -> void:
 	if collected or not body.is_in_group("players"):
 		return
 	collected = true
+	var managers := get_tree().get_nodes_in_group("network_manager")
+	if not managers.is_empty() and managers[0].room_active:
+		managers[0].request_powerup_claim(network_id, powerup_type)
+		return
 	if body.has_method("apply_powerup"):
 		body.apply_powerup(powerup_type)
 	queue_free()
