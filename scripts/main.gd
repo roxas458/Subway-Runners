@@ -22,6 +22,8 @@ var game_over := false
 var distance := 0.0
 var coins := 0
 var best_distance := 0
+var world_environment: Environment
+var sun_light: DirectionalLight3D
 
 func _ready() -> void:
 	save_data = SaveData.new()
@@ -119,7 +121,8 @@ func _start_run(announce_to_room: bool = true, shared_seed: int = 0) -> void:
 
 func _setup_environment() -> void:
 	var world := WorldEnvironment.new()
-	var environment := Environment.new()
+	world_environment = Environment.new()
+	var environment := world_environment
 	environment.background_mode = Environment.BG_SKY
 	var sky := Sky.new()
 	var sky_material := ProceduralSkyMaterial.new()
@@ -140,13 +143,13 @@ func _setup_environment() -> void:
 	environment.fog_density = 0.006
 	world.environment = environment
 	add_child(world)
-	var sun := DirectionalLight3D.new()
-	sun.rotation_degrees = Vector3(-48, -28, 0)
-	sun.light_energy = 1.25
-	sun.shadow_enabled = true
-	sun.directional_shadow_max_distance = 75.0
-	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
-	add_child(sun)
+	sun_light = DirectionalLight3D.new()
+	sun_light.rotation_degrees = Vector3(-48, -28, 0)
+	sun_light.light_energy = 1.25
+	sun_light.shadow_enabled = true
+	sun_light.directional_shadow_max_distance = 75.0
+	sun_light.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
+	add_child(sun_light)
 
 func _on_coin_collected(_coin_id: String) -> void:
 	coins += 1
@@ -220,10 +223,22 @@ func _apply_settings(music_enabled: bool, sound_enabled: bool, quality: String) 
 	match quality:
 		"performance":
 			get_viewport().msaa_3d = Viewport.MSAA_DISABLED
+			if is_instance_valid(world_environment):
+				world_environment.glow_enabled = false
+			if is_instance_valid(sun_light):
+				sun_light.shadow_enabled = false
 		"quality":
 			get_viewport().msaa_3d = Viewport.MSAA_4X
+			if is_instance_valid(world_environment):
+				world_environment.glow_enabled = true
+			if is_instance_valid(sun_light):
+				sun_light.shadow_enabled = true
 		_:
 			get_viewport().msaa_3d = Viewport.MSAA_2X
+			if is_instance_valid(world_environment):
+				world_environment.glow_enabled = true
+			if is_instance_valid(sun_light):
+				sun_light.shadow_enabled = true
 
 func _host_room(port: int) -> void:
 	network_manager.set_local_skin(str(save_data.get_selected_skin()))
