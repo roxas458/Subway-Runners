@@ -22,7 +22,21 @@ jobs:
           include-templates: false
 
       - name: Import project and check scripts
-        run: godot --headless --editor --path . --quit
+        shell: bash
+        run: |
+          set -o pipefail
+          godot --headless --editor --path . --quit 2>&1 | tee godot-editor.log
+          if grep -E "SCRIPT ERROR|Parse Error|ERROR:" godot-editor.log; then
+            echo "Godot reported script or import errors."
+            exit 1
+          fi
 
       - name: Launch main scene headlessly
-        run: godot --headless --path . --quit-after 5
+        shell: bash
+        run: |
+          set -o pipefail
+          godot --headless --path . --quit-after 5 2>&1 | tee godot-runtime.log
+          if grep -E "SCRIPT ERROR|Parse Error|ERROR:" godot-runtime.log; then
+            echo "Godot reported runtime or script errors."
+            exit 1
+          fi
