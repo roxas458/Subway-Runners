@@ -547,7 +547,7 @@ func _accept_powerup_claim(collector_id: int, powerup_id: String, kind: String) 
 func _apply_powerup_claim(powerup_id: String, collector_id: int, kind: String) -> void:
 	for pickup in get_tree().get_nodes_in_group("powerups"):
 		if is_instance_valid(pickup) and str(pickup.get("network_id")) == powerup_id:
-			pickup.queue_free()
+			_release_world_pickup(pickup)
 	shared_powerup_claimed.emit(powerup_id, collector_id, kind)
 
 @rpc("authority", "call_remote", "reliable")
@@ -602,10 +602,18 @@ func _accept_coin_claim(collector_id: int, coin_id: String) -> void:
 	rpc("client_coin_claimed", coin_id, collector_id)
 	_apply_coin_claim(coin_id, collector_id)
 
+func _release_world_pickup(pickup: Node) -> void:
+	var segment := pickup.get_parent()
+	var generator := segment.get_parent() if is_instance_valid(segment) else null
+	if is_instance_valid(generator) and generator.has_method("release_gameplay_object"):
+		generator.release_gameplay_object(pickup)
+	else:
+		pickup.queue_free()
+
 func _apply_coin_claim(coin_id: String, collector_id: int) -> void:
 	for coin in get_tree().get_nodes_in_group("coins"):
 		if is_instance_valid(coin) and str(coin.get("network_id")) == coin_id:
-			coin.queue_free()
+			_release_world_pickup(coin)
 	shared_coin_claimed.emit(coin_id, collector_id)
 
 @rpc("authority", "call_remote", "reliable")
