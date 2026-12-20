@@ -102,6 +102,8 @@ func _physics_process(delta: float) -> void:
 				else:
 					shield_time = 0.0
 				powerup_changed.emit("shield_used", shield_time)
+				if collider is Node:
+					collider.queue_free()
 				continue
 			alive = false
 			crashed.emit()
@@ -127,9 +129,6 @@ func apply_powerup(kind: String) -> void:
 
 func _powerup_seconds_left() -> float:
 	return maxf(magnet_time, maxf(shield_time, boost_time))
-
-func _update_powerup_signal() -> void:
-	pass
 
 func _attract_nearby_coins(delta: float) -> void:
 	for coin in get_tree().get_nodes_in_group("coins"):
