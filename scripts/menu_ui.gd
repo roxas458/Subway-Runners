@@ -385,14 +385,28 @@ func _open_shop() -> void:
 	margin.add_child(list)
 	for skin_id in skin_ids:
 		var skin: Dictionary = SaveData.SKINS[skin_id]
-		var row := HBoxContainer.new()
+		var row := PanelContainer.new()
+		row.add_theme_stylebox_override("panel", _panel_style(Color(0.055, 0.12, 0.19, 0.96), Color(0.16, 0.42, 0.58, 0.75), 14))
 		list.add_child(row)
-		var description := _label("%s   ·   %d ◉" % [skin["name"], int(skin["price"])], 15, Color.WHITE)
-		description.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		row.add_child(description)
-		var action := _button(_skin_action_text(skin_id), Vector2(150, 42))
+		var row_content := HBoxContainer.new()
+		row_content.add_theme_constant_override("separation", 14)
+		row.add_child(row_content)
+		var swatch := ColorRect.new()
+		swatch.custom_minimum_size = Vector2(12, 58)
+		swatch.color = skin["jacket"]
+		row_content.add_child(swatch)
+		var details := VBoxContainer.new()
+		details.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row_content.add_child(details)
+		details.add_child(_label(str(skin["name"]), 14, Color.WHITE))
+		details.add_child(_label("OWNED" if save_data.is_skin_unlocked(skin_id) else "PRICE  %d COINS" % int(skin["price"]), 11, Color(0.56, 0.78, 0.88)))
+		var action_text := _skin_action_text(skin_id)
+		if not save_data.is_skin_unlocked(skin_id):
+			action_text = "BUY"
+		var action := _button(action_text, Vector2(112, 42))
+		action.disabled = save_data.is_skin_unlocked(skin_id) and save_data.get_selected_skin() == skin_id
 		action.pressed.connect(_shop_skin_action.bind(skin_id))
-		row.add_child(action)
+		row_content.add_child(action)
 	_add_close_button(list)
 
 func _skin_action_text(skin_id: String) -> String:
@@ -595,6 +609,13 @@ func _emit_settings() -> void:
 
 func _modal_content(heading: String, description: String) -> VBoxContainer:
 	modal_panel.show()
+	modal_panel.modulate.a = 0.0
+	modal_panel.scale = Vector2(0.97, 0.97)
+	if is_instance_valid(menu_animation_tween):
+		menu_animation_tween.kill()
+	menu_animation_tween = create_tween().set_parallel(true)
+	menu_animation_tween.tween_property(modal_panel, "modulate:a", 1.0, 0.16)
+	menu_animation_tween.tween_property(modal_panel, "scale", Vector2.ONE, 0.18).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	var margin := MarginContainer.new()
 	margin.add_theme_constant_override("margin_left", 28)
 	margin.add_theme_constant_override("margin_right", 28)
