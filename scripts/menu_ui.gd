@@ -145,7 +145,7 @@ func _build_interface() -> void:
 	character_column.add_child(_label("Collect coins during runs to unlock new looks.", 12, Color(0.58, 0.68, 0.78)))
 
 	action_grid = GridContainer.new()
-	action_grid.columns = 4
+	action_grid.columns = 5
 	action_grid.add_theme_constant_override("h_separation", 12)
 	action_grid.add_theme_constant_override("v_separation", 10)
 	layout.add_child(action_grid)
@@ -153,10 +153,13 @@ func _build_interface() -> void:
 	play.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	play.pressed.connect(func(): play_requested.emit())
 	action_grid.add_child(play)
-	var shop := _button("SHOP", Vector2(125, 58))
+	var runners := _button("RUNNERS", Vector2(130, 58))
+	runners.pressed.connect(_open_runners)
+	action_grid.add_child(runners)
+	var shop := _button("SHOP", Vector2(115, 58))
 	shop.pressed.connect(_open_shop)
 	action_grid.add_child(shop)
-	var settings := _button("SETTINGS", Vector2(145, 58))
+	var settings := _button("SETTINGS", Vector2(130, 58))
 	settings.pressed.connect(_open_settings)
 	action_grid.add_child(settings)
 	var coop := _button("CO-OP", Vector2(165, 58))
@@ -328,6 +331,42 @@ func _select_or_buy_skin() -> void:
 	else:
 		save_data.purchase_skin(skin_id)
 	_refresh_menu()
+
+func _open_runners() -> void:
+	_clear_modal()
+	var content := _modal_content("RUNNER COLLECTION", "Choose a runner identity. Each look has its own silhouette, outfit and animation style.")
+	var summary := HBoxContainer.new()
+	summary.add_theme_constant_override("separation", 12)
+	content.add_child(summary)
+	summary.add_child(_label("WALLET  %d ◉" % save_data.get_coins(), 15, Color(1.0, 0.78, 0.24)))
+	summary.add_child(_label("BEST  %d m" % save_data.get_best_distance(), 15, Color(0.55, 0.82, 0.98)))
+	var list := VBoxContainer.new()
+	list.add_theme_constant_override("separation", 10)
+	content.add_child(list)
+	for skin_id in skin_ids:
+		var skin: Dictionary = SaveData.SKINS[skin_id]
+		var row := PanelContainer.new()
+		row.add_theme_stylebox_override("panel", _panel_style(Color(0.055, 0.12, 0.19, 0.94), Color(0.15, 0.38, 0.52, 0.7), 12))
+		list.add_child(row)
+		var row_content := HBoxContainer.new()
+		row_content.add_theme_constant_override("separation", 12)
+		row.add_child(row_content)
+		var details := VBoxContainer.new()
+		details.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row_content.add_child(details)
+		details.add_child(_label(str(skin["name"]), 15, Color.WHITE))
+		var status := "OWNED" if save_data.is_skin_unlocked(skin_id) else "LOCKED  ·  %d COINS" % int(skin["price"])
+		if save_data.get_selected_skin() == skin_id:
+			status = "EQUIPPED  ·  ACTIVE RUNNER"
+		details.add_child(_label(status, 11, Color(0.48, 0.82, 0.96)))
+		var action_text := _skin_action_text(skin_id)
+		if not save_data.is_skin_unlocked(skin_id):
+			action_text = "UNLOCK · %d" % int(skin["price"])
+		var action := _button(action_text, Vector2(138, 40))
+		action.disabled = save_data.is_skin_unlocked(skin_id) and save_data.get_selected_skin() == skin_id
+		action.pressed.connect(_shop_skin_action.bind(skin_id))
+		row_content.add_child(action)
+	_add_close_button(content)
 
 func _open_shop() -> void:
 	_clear_modal()
@@ -628,7 +667,7 @@ func _on_viewport_resized() -> void:
 				action_button.custom_minimum_size = Vector2(maxf(118.0, (viewport_size.x - 100.0) * 0.5), 48)
 		else:
 			for action_index in range(action_grid.get_child_count()):
-				action_grid.get_child(action_index).custom_minimum_size = [Vector2(230, 58), Vector2(125, 58), Vector2(145, 58), Vector2(165, 58)][action_index]
+				action_grid.get_child(action_index).custom_minimum_size = [Vector2(220, 58), Vector2(130, 58), Vector2(115, 58), Vector2(130, 58), Vector2(145, 58)][action_index]
 
 func _submit_join_request() -> void:
 	var address := address_input.text.strip_edges()
