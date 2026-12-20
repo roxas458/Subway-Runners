@@ -6,6 +6,8 @@ const ObstacleCatalog = preload("res://scripts/gameplay/obstacle_catalog.gd")
 const TrainCatalog = preload("res://scripts/gameplay/train_catalog.gd")
 const WorldEventCatalog = preload("res://scripts/gameplay/world_event_catalog.gd")
 const TrackLayoutCatalog = preload("res://scripts/gameplay/track_layout_catalog.gd")
+const WorldSimulation = preload("res://scripts/world_simulation.gd")
+const StationEnvironment = preload("res://scripts/station_environment.gd")
 
 func _initialize() -> void:
 	call_deferred("_run")
@@ -38,10 +40,39 @@ func _run() -> void:
 		if TrackLayoutCatalog.get_definition(layout_id).is_empty():
 			_fail("Track layout definition is missing: " + layout_id)
 			return
-	for event_id in ["normal", "station", "express", "maintenance"]:
+	for event_id in ["normal", "station", "express", "maintenance", "junction", "signal_failure"]:
 		if WorldEventCatalog.get_definition(event_id).is_empty():
 			_fail("World event definition is missing: " + event_id)
 			return
+
+	var station_variants: Array = []
+	for variant in range(5):
+		var station := StationEnvironment.new()
+		station.configure(12345 + variant, variant)
+		station_variants.append(station.station_variant)
+		station.free()
+	if station_variants != [0, 1, 2, 3, 4]:
+		_fail("Station environment does not expose five distinct variants.")
+		return
+
+	var simulation_a := WorldSimulation.new()
+	var simulation_b := WorldSimulation.new()
+	var environment_a := Environment.new()
+	var environment_b := Environment.new()
+	var sun_a := DirectionalLight3D.new()
+	var sun_b := DirectionalLight3D.new()
+	simulation_a.configure(environment_a, sun_a)
+	simulation_b.configure(environment_b, sun_b)
+	simulation_a.set_seed(991827)
+	simulation_b.set_seed(991827)
+	if simulation_a.get_weather_id() != simulation_b.get_weather_id() or simulation_a.get_time_of_day() != simulation_b.get_time_of_day():
+		_fail("Identical world seeds produced different initial weather or time of day.")
+		return
+	if simulation_a.get_weather_id() not in ["clear", "rain", "fog", "snow"]:
+		_fail("World simulation selected an unsupported weather state.")
+		return
+	simulation_a.free()
+	simulation_b.free()
 
 	var clients: Array = []
 	for client_id in range(4):
@@ -99,6 +130,7 @@ func _signature(generator) -> Array:
 			int(segment.get_meta("segment_index")),
 			int(segment.get_meta("segment_seed")),
 			str(segment.get_meta("world_event")),
+			str(segment.get_meta("layout_id")),
 			int(segment.get_meta("difficulty_level")),
 			segment.get_child_count()
 		])
