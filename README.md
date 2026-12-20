@@ -4,7 +4,7 @@ An original 3D endless runner built as an independent game project, with coopera
 
 ## Project status
 
-**Current version:** 0.5.0 — Multiplayer Networking Foundation  
+**Current version:** 0.6.0 — Cooperative Gameplay & Network Synchronization  
 **Engine:** Godot 4.3  
 **Language:** GDScript  
 **Planned platforms:** Windows, Android, iOS
@@ -32,10 +32,15 @@ This project is independent and does not contain Subway Surfers source code, cha
 - Original procedural background music and generated UI/gameplay sound effects
 - ENet host/client room creation for up to four players
 - Join a room using a direct IP address or an `IP:port` invite code
-- Lightweight remote-runner replicas with position and rotation updates
-- Room peer-count and connection status feedback
-- Host-broadcast start and end events for shared runs
-- Disconnect handling and remote-runner cleanup
+- Ready-up lobby with player roster, selected outfit labels and readiness states
+- Host-gated shared run start after all connected players are ready
+- Deterministic procedural world generation from a host-provided seed
+- Matching obstacle, train and collectible placement across clients
+- Shared coin claims: the first accepted claim removes that coin for everyone and rewards its collector
+- Remote-runner position and rotation replication with frame-rate-independent interpolation
+- Player crash notifications reflected in remote lobby/run visuals
+- Host-broadcast run start and end events
+- Peer disconnect cleanup and lobby roster refresh
 
 ## Run locally
 
@@ -63,8 +68,9 @@ The game creates its profile and settings file in the platform's Godot user-data
 - [x] 0.2.0 — Advanced 3D Character & Environment
 - [x] 0.3.0 — Advanced Gameplay & World Generation
 - [x] 0.4.0 — Main Menu, Character Customization & Progression
-- [x] 0.5.0 — Multiplayer Networking Foundation (initial ENet implementation)
-- [ ] 0.6.0 — Cooperative Sessions, Lobby Readiness & Networked Gameplay Polish
+- [x] 0.5.0 — Multiplayer Networking Foundation
+- [x] 0.6.0 — Cooperative Gameplay & Network Synchronization (initial implementation; device testing pending)
+- [ ] 0.7.0 — Dedicated Match Service, Reconnection & Full Session Validation
 
 ## Validation
 
