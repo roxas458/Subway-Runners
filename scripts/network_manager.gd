@@ -3,7 +3,7 @@ extends Node
 
 signal connection_status_changed(message: String)
 signal peer_count_changed(count: int)
-signal lobby_state_changed(summary: String, all_ready: bool)
+signal lobby_state_changed(summary: String, all_ready: bool, roster_text: String)
 signal run_started(world_seed: int)
 signal run_ended(host_distance: int)
 signal shared_coin_claimed(coin_id: String, collector_id: int)
@@ -99,7 +99,7 @@ func disconnect_room() -> void:
 		child.queue_free()
 	remote_runners.clear()
 	peer_count_changed.emit(0)
-	lobby_state_changed.emit("Not connected", false)
+	lobby_state_changed.emit("Not connected", false, "")
 	connection_status_changed.emit("Not connected")
 
 func set_local_skin(skin_id: String) -> void:
@@ -148,10 +148,11 @@ func _publish_lobby_state() -> void:
 			ready_ids.append(int(peer_id))
 	var total := multiplayer.get_peers().size() + 1 if is_host else maxi(1, ready_states.size())
 	var summary := "Lobby · %d/4 players · %d ready" % [total, ready_ids.size()]
+	var roster_text := _build_lobby_roster_text()
 	lobby_all_ready = can_start_run()
-	lobby_state_changed.emit(summary, lobby_all_ready)
+	lobby_state_changed.emit(summary, lobby_all_ready, roster_text)
 	if is_host:
-		rpc("client_lobby_state", ready_ids, total)
+		rpc("client_lobby_state", ready_ids, total, roster_text)
 
 func _process(delta: float) -> void:
 	for peer_id in remote_runners.keys():
@@ -272,13 +273,28 @@ func server_set_ready(value: bool) -> void:
 	ready_states[sender_id] = value
 	_publish_lobby_state()
 
+func _build_lobby_roster_text() -> String:
+	var peer_ids: Array = ready_states.keys()
+	peer_ids.sort()
+	var lines: PackedStringArray = []
+	for peer_id in peer_ids:
+		var skin_id := local_skin if int(peer_id) == local_peer_id else "runner"
+		var runner: Node3D = remote_runners.get(int(peer_id))
+		if is_instance_valid(runner):
+			skin_id = str(runner.get_meta("skin_id", "runner"))
+		var skin_names := {"runner": "Street Runner", "neon": "Neon", "sunset": "Sunset", "forest": "Forest"}
+		var skin_icons := {"runner": "🔵", "neon": "🟣", "sunset": "🟠", "forest": "🟢"}
+		var state := "READY" if bool(ready_states[peer_id]) else "NOT READY"
+		lines.append("%s  PLAYER %d  ·  %s  ·  %s" % [skin_icons.get(skin_id, "⚪"), int(peer_id), skin_names.get(skin_id, "Runner"), state])
+	return "\n".join(lines)
+
 @rpc("authority", "call_remote", "reliable")
-func client_lobby_state(ready_ids: PackedInt32Array, total_players: int) -> void:
+func client_lobby_state(ready_ids: PackedInt32Array, total_players: int, roster_text: String) -> void:
 	var ready_count := ready_ids.size()
 	var summary := "Lobby · %d/4 players · %d ready" % [total_players, ready_count]
 	var can_start := ready_count == total_players
 	lobby_all_ready = can_start
-	lobby_state_changed.emit(summary, can_start)
+	lobby_state_changed.emit(summary, can_start, roster_text)
 
 @rpc("any_peer", "call_remote", "unreliable")
 func server_receive_state(position: Vector3, yaw: float) -> void:
