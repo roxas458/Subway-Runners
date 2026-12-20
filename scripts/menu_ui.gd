@@ -70,9 +70,9 @@ func _build_interface() -> void:
 	frame.anchor_top = 0.5
 	frame.anchor_right = 0.5
 	frame.anchor_bottom = 0.5
-	frame.offset_left = -500
+	frame.offset_left = -520
 	frame.offset_top = -315
-	frame.offset_right = 500
+	frame.offset_right = 520
 	frame.offset_bottom = 315
 	frame.add_theme_stylebox_override("panel", _panel_style(Color(0.035, 0.075, 0.13, 0.94), Color(0.15, 0.55, 0.78, 0.65), 24))
 	menu_root.add_child(frame)
@@ -89,14 +89,14 @@ func _build_interface() -> void:
 
 	var header := HBoxContainer.new()
 	layout.add_child(header)
-	var title := _label("SUBWAY RUNNERS", 34, Color(0.92, 0.97, 1.0))
+	var title := _label("SUBWAY RUNNERS", 42, Color(0.96, 0.98, 1.0))
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	header.add_child(title)
 	coin_label = _label("◉ 0", 22, Color(1.0, 0.78, 0.24))
 	coin_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	header.add_child(coin_label)
 
-	var subtitle := _label("RUN THE CITY. BEAT YOUR RECORD.", 13, Color(0.42, 0.77, 0.91))
+	var subtitle := _label("CITY DASH  ·  RUN FAST. STAY FREE.", 15, Color(0.42, 0.82, 0.98))
 	layout.add_child(subtitle)
 
 	var hero_grid := GridContainer.new()
@@ -536,7 +536,7 @@ func _on_viewport_resized() -> void:
 	if not is_instance_valid(main_frame):
 		return
 	var viewport_size := get_viewport().get_visible_rect().size
-	var half_width := minf(500.0, viewport_size.x * 0.46)
+	var half_width := minf(520.0, viewport_size.x * 0.46)
 	var half_height := minf(315.0, viewport_size.y * 0.46)
 	main_frame.offset_left = -half_width
 	main_frame.offset_right = half_width
