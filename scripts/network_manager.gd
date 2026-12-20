@@ -606,7 +606,7 @@ func _release_world_pickup(pickup: Node) -> void:
 	var segment := pickup.get_parent()
 	var generator := segment.get_parent() if is_instance_valid(segment) else null
 	if is_instance_valid(generator) and generator.has_method("release_gameplay_object"):
-		generator.release_gameplay_object(pickup)
+		generator.call("release_gameplay_object", pickup)
 	else:
 		pickup.queue_free()
 
