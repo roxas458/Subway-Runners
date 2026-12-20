@@ -109,6 +109,7 @@ func _build_model() -> void:
 	skin_material = _material(Color(0.78, 0.54, 0.38), 0.9)
 	shoe_material = _material(Color(0.94, 0.95, 0.98), 0.48)
 	accent_material = _material(Color(1.0, 0.72, 0.12), 0.55)
+	var trim_material := _material(Color(0.92, 0.94, 0.96), 0.58)
 
 	skeleton = Skeleton3D.new()
 	skeleton.name = "RunnerSkeleton"
@@ -132,6 +133,14 @@ func _build_model() -> void:
 	_attach_box("head", Vector3(0, 0.18, -0.27), Vector3(0.42, 0.045, 0.20), accent_material)
 	_attach_sphere("head", Vector3(-0.105, 0.01, -0.275), Vector3(0.035, 0.045, 0.025), dark_material)
 	_attach_sphere("head", Vector3(0.105, 0.01, -0.275), Vector3(0.035, 0.045, 0.025), dark_material)
+	var eye_white := _material(Color(0.96, 0.97, 0.98), 0.35)
+	_attach_sphere("head", Vector3(-0.105, -0.035, -0.258), Vector3(0.078, 0.062, 0.035), eye_white)
+	_attach_sphere("head", Vector3(0.105, -0.035, -0.258), Vector3(0.078, 0.062, 0.035), eye_white)
+	_attach_sphere("head", Vector3(-0.105, -0.035, -0.289), Vector3(0.034, 0.043, 0.018), dark_material)
+	_attach_sphere("head", Vector3(0.105, -0.035, -0.289), Vector3(0.034, 0.043, 0.018), dark_material)
+	_attach_box("head", Vector3(0, -0.145, -0.27), Vector3(0.105, 0.018, 0.025), dark_material)
+	_attach_box("head", Vector3(-0.105, 0.075, -0.245), Vector3(0.12, 0.025, 0.045), dark_material)
+	_attach_box("head", Vector3(0.105, 0.075, -0.245), Vector3(0.12, 0.025, 0.045), dark_material)
 	var neon_accessory := _accessory_container("neon")
 	_add_accessory_box(neon_accessory, Vector3(0, 0.02, -0.30), Vector3(0.62, 0.08, 0.08), _material(Color(0.08, 0.92, 1.0), 0.25))
 	var sunset_accessory := _accessory_container("sunset")
@@ -141,8 +150,12 @@ func _build_model() -> void:
 	_add_accessory_sphere(forest_accessory, Vector3(0.31, 0.02, 0.02), Vector3(0.12, 0.22, 0.22), _material(Color(0.20, 0.62, 0.32), 0.65))
 	_attach_box("spine", Vector3(0, -0.08, -0.19), Vector3(0.34, 0.19, 0.045), accent_material)
 	_attach_box("spine", Vector3(0, 0.02, 0.20), Vector3(0.42, 0.48, 0.22), dark_material)
+	_attach_sphere("spine", Vector3(0, 0.30, 0.27), Vector3(0.29, 0.30, 0.16), dark_material)
+	_attach_box("spine", Vector3(0, 0.02, -0.215), Vector3(0.045, 0.38, 0.025), accent_material)
 	_attach_box("spine", Vector3(-0.12, 0.44, 0.20), Vector3(0.06, 0.18, 0.08), accent_material)
 	_attach_box("spine", Vector3(0.12, 0.44, 0.20), Vector3(0.06, 0.18, 0.08), accent_material)
+	_attach_box("spine", Vector3(-0.095, 0.12, -0.226), Vector3(0.018, 0.16, 0.018), trim_material)
+	_attach_box("spine", Vector3(0.095, 0.12, -0.226), Vector3(0.018, 0.16, 0.018), trim_material)
 
 	_attach_capsule("left_upper_arm", Vector3(0, -0.21, 0), 0.115, 0.48, jacket_material)
 	_attach_capsule("left_forearm", Vector3(0, -0.20, 0), 0.095, 0.43, jacket_material)
@@ -150,6 +163,8 @@ func _build_model() -> void:
 	_attach_capsule("right_upper_arm", Vector3(0, -0.21, 0), 0.115, 0.48, jacket_material)
 	_attach_capsule("right_forearm", Vector3(0, -0.20, 0), 0.095, 0.43, jacket_material)
 	_attach_sphere("right_forearm", Vector3(0, -0.45, -0.015), Vector3(0.115, 0.12, 0.12), skin_material)
+	_attach_box("left_forearm", Vector3(0, -0.34, 0), Vector3(0.22, 0.10, 0.22), accent_material)
+	_attach_box("right_forearm", Vector3(0, -0.34, 0), Vector3(0.22, 0.10, 0.22), accent_material)
 
 	_attach_capsule("left_thigh", Vector3(0, -0.22, 0), 0.13, 0.50, dark_material)
 	_attach_capsule("left_shin", Vector3(0, -0.22, 0), 0.105, 0.48, dark_material)
@@ -157,6 +172,11 @@ func _build_model() -> void:
 	_attach_capsule("right_thigh", Vector3(0, -0.22, 0), 0.13, 0.50, dark_material)
 	_attach_capsule("right_shin", Vector3(0, -0.22, 0), 0.105, 0.48, dark_material)
 	_attach_sphere("right_shin", Vector3(0, -0.45, -0.10), Vector3(0.17, 0.12, 0.25), shoe_material)
+	var sole_material := _material(Color(0.08, 0.09, 0.12), 0.88)
+	_attach_box("left_shin", Vector3(0, -0.51, -0.10), Vector3(0.29, 0.055, 0.38), sole_material)
+	_attach_box("right_shin", Vector3(0, -0.51, -0.10), Vector3(0.29, 0.055, 0.38), sole_material)
+	_attach_box("left_thigh", Vector3(-0.12, -0.18, -0.105), Vector3(0.035, 0.26, 0.025), accent_material)
+	_attach_box("right_thigh", Vector3(0.12, -0.18, -0.105), Vector3(0.035, 0.26, 0.025), accent_material)
 
 	dust_particles = CPUParticles3D.new()
 	dust_particles.name = "FootstepDust"
