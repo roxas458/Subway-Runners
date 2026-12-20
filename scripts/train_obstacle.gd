@@ -23,6 +23,30 @@ func _ready() -> void:
 		for z in [-2.4, -0.8, 0.8, 2.4]:
 			_add_box(Vector3(0.04, 0.68, 0.72), Vector3(side * 1.01, 1.78, z), Color(0.55, 0.82, 0.94))
 	_add_box(Vector3(1.1, 0.16, 0.08), Vector3(0, 2.0, -3.78), accent_colors[train_variant])
+	_add_box(Vector3(1.5, 0.24, 0.18), Vector3(0, 2.72, 0), Color(0.12, 0.15, 0.19))
+	_add_box(Vector3(0.82, 0.48, 0.08), Vector3(0, 1.95, -3.83), Color(0.10, 0.19, 0.27))
+	for side in [-1.0, 1.0]:
+		for z in [-2.7, -0.9, 0.9, 2.7]:
+			_add_wheel(Vector3(side * 0.88, 0.38, z))
+		_add_box(Vector3(0.10, 0.48, 0.12), Vector3(side * 1.04, 1.35, 0), Color(0.08, 0.10, 0.13))
+	for side in [-1.0, 1.0]:
+		_add_box(Vector3(0.24, 0.16, 0.08), Vector3(side * 0.68, 0.68, -3.84), Color(1.0, 0.84, 0.42))
+
+func _add_wheel(at: Vector3) -> void:
+	var mesh := CylinderMesh.new()
+	mesh.top_radius = 0.30
+	mesh.bottom_radius = 0.30
+	mesh.height = 0.18
+	mesh.radial_segments = 16
+	var wheel := MeshInstance3D.new()
+	wheel.mesh = mesh
+	wheel.position = at
+	wheel.rotation.z = PI * 0.5
+	var material := StandardMaterial3D.new()
+	material.albedo_color = Color(0.055, 0.065, 0.08)
+	material.metallic = 0.35
+	wheel.material_override = material
+	add_child(wheel)
 
 func _add_box(size: Vector3, at: Vector3, tint: Color) -> void:
 	var mesh_node := MeshInstance3D.new()
