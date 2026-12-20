@@ -60,7 +60,7 @@ func start_run(announce_to_room: bool = true, shared_seed: int = 0) -> bool:
 	ModuleRegistry.register_service(&"gameplay_root", gameplay_root)
 
 	var world_seed := shared_seed
-	if announce_to_room and network_manager.room_active and network_manager.is_host:
+	if world_seed == 0:
 		world_seed = randi_range(1, 2147483647)
 	track = TrackGenerator.new()
 	track.world_seed = world_seed
