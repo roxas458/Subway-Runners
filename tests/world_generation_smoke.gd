@@ -30,27 +30,43 @@ func _run() -> void:
 			_fail("World event definition is missing: " + event_id)
 			return
 
-	var first := TrackGenerator.new()
-	first.world_seed = 781239
-	root.add_child(first)
+	var clients: Array = []
+	for client_id in range(4):
+		var generator := TrackGenerator.new()
+		generator.world_seed = 781239
+		generator.name = "WorldClient_%d" % client_id
+		root.add_child(generator)
+		clients.append(generator)
 	await process_frame
-	var first_signature := _signature(first)
-	var second := TrackGenerator.new()
-	second.world_seed = 781239
-	root.add_child(second)
+	var baseline := _signature(clients[0])
+	for client_id in range(1, clients.size()):
+		if _signature(clients[client_id]) != baseline:
+			_fail("Four clients generated different initial world layouts.")
+			return
+	for generator in clients:
+		generator.update_ahead(-900.0)
 	await process_frame
-	var second_signature := _signature(second)
-	if first_signature != second_signature:
-		_fail("Identical world seeds generated different segment layouts.")
+	var streamed_signature := _signature(clients[0])
+	for client_id in range(1, clients.size()):
+		if _signature(clients[client_id]) != streamed_signature:
+			_fail("Four clients diverged after streaming new segments.")
+			return
+	if clients[0].segments.size() > 10:
+		_fail("Segment recycling exceeded the bounded world window.")
 		return
-	if first.segments.size() != 8:
-		_fail("Initial segment count is not eight.")
+	var pool_stats: Dictionary = clients[0].get_pool_stats()
+	if not pool_stats.has("coin"):
+		_fail("Coin pool did not record any reusable objects.")
 		return
-	for segment in first.segments:
+	var coin_stats: Dictionary = pool_stats["coin"]
+	if int(coin_stats["created"]) > 60 or int(coin_stats["available"]) <= 0:
+		_fail("Coin pool did not reuse objects within the expected bound.")
+		return
+	for segment in clients[0].segments:
 		if not segment.has_meta("segment_seed") or not segment.has_meta("world_event"):
 			_fail("Generated segment is missing deterministic metadata.")
 			return
-	print("WORLD_GENERATION_SMOKE_OK deterministic_seed=1 obstacle_catalog=%d events=4 difficulty_curve=1 segments=%d" % [ObstacleCatalog.all_ids().size(), first.segments.size()])
+	print("WORLD_GENERATION_SMOKE_OK deterministic_seed=1 clients=4 streamed_segments=%d coin_pool_created=%d coin_pool_available=%d" % [clients[0].segment_index, int(coin_stats["created"]), int(coin_stats["available"])])
 	quit(0)
 
 func _signature(generator) -> Array:
