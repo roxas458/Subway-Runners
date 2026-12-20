@@ -4,7 +4,7 @@ An original 3D endless runner built as an independent game project, with coopera
 
 ## Project status
 
-**Current version:** 0.12.0 — Advanced World Generation & Gameplay Systems (development)  
+**Current version:** 0.12.1 — Advanced Procedural Content & World Optimization (development)  
 **Engine:** Godot 4.3  
 **Language:** GDScript  
 **Planned platforms:** Windows, Android, iOS
@@ -38,6 +38,11 @@ This project is independent and does not contain Subway Surfers source code, cha
 - Seeded station, express-train and track-maintenance world events
 - A guaranteed open lane in generated obstacle patterns
 - Segment recycling that retains the existing bounded world window
+- Reusable object pools for obstacles, trains, coins and power-ups
+- Deterministic moving train variants with distinct speed profiles
+- Smooth safe-lane continuity between adjacent generated segments
+- MultiMesh-batched streetlight geometry to reduce scene-node and draw-call overhead
+- Runtime pool statistics for created, active and reusable gameplay objects
 - Coin trails and collectible power-ups
 - Magnet, one-hit shield and temporary speed boost
 - Progressive difficulty and persistent distance record
@@ -130,6 +135,7 @@ The game creates its profile and settings file in the platform's Godot user-data
 - [x] 0.10.0 — Character Asset Upgrade (four distinct procedural character silhouettes, individual hair and outfit geometry, per-character body proportions, noise-based fabric materials, 20 style-specific animation clips and remote co-op appearance parity; manual Godot validation pending)
 - [x] 0.11.0 — Advanced Gameplay Validation & Multiplayer Physics (server-authoritative movement input, jump/slide snapshots, obstacle collision handling and physics regression smoke test; runtime validation pending)
 - [ ] 0.12.0 — Advanced World Generation & Gameplay Systems (seeded modular segments, obstacle/train/event catalogs, dynamic difficulty and deterministic generation regression test; Godot CI validation pending)
+- [ ] 0.12.1 — Advanced Procedural Content & World Optimization (gameplay object pooling, three moving train variants, safe-route continuity, batched streetlights and four-client streaming regression tests; Godot CI validation pending)
 
 ## Dedicated server
 
@@ -159,7 +165,7 @@ The directory uses an in-memory room registry. Render's free web service can sle
 
 ## Validation
 
-The GitHub Actions workflow is manual-only (`workflow_dispatch`). Repository pushes do not start automatic validation or Windows builds. The workflow includes headless character, deterministic world-generation, dedicated-server and four-client multiplayer checks. The 0.12.0 world-generation smoke test is included but has not yet been executed in this update. Manual Godot gameplay checks and real-device/public-internet testing remain necessary.
+The GitHub Actions workflow is manual-only (`workflow_dispatch`). Repository pushes do not start automatic validation or Windows builds. The workflow includes headless character, deterministic world-generation, dedicated-server and four-client multiplayer checks. The world-generation smoke test now exercises four independent generators with the same seed, streamed segments, safe-lane continuity and bounded object-pool reuse. The workflow has not yet been executed for 0.12.1. Manual Godot gameplay checks and real-device/public-internet testing remain necessary.
 
 ## License
 
@@ -172,3 +178,12 @@ Code is licensed under MIT. Any third-party assets added later will be documente
 - Each segment uses a deterministic seed derived from the shared world seed and segment index, so clients can generate matching content even when they stream segments at different times.
 - Obstacle layouts preserve at least one unobstructed lane per obstacle row; coin trails use that lane.
 - Run `godot --headless --path . --script res://tests/world_generation_smoke.gd` to check catalog coverage, difficulty progression and repeatable segment signatures.
+
+
+### Procedural content and optimization 0.12.1 (development)
+- `scripts/gameplay/world_object_pool.gd` provides keyed pools with created/active/available counters and segment-release support.
+- Coins, power-ups, obstacle variants and passing trains are returned to their pool when collected or when their segment is recycled.
+- Moving train variants use deterministic color and speed profiles selected from the segment-local random stream.
+- Streetlights use three `MultiMeshInstance3D` batches rather than six individual mesh instances per segment.
+- Safe lanes are selected from the previous segment's lane and its adjacent lanes to avoid abrupt, unfair route changes.
+- The world-generation smoke test creates four independent world generators with one shared seed, advances their streaming windows and compares generated segment signatures.
