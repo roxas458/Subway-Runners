@@ -79,7 +79,7 @@ The game creates its profile and settings file in the platform's Godot user-data
 - [x] 0.4.0 — Main Menu, Character Customization & Progression
 - [x] 0.5.0 — Multiplayer Networking Foundation
 - [x] 0.6.0 — Cooperative Gameplay & Network Synchronization (initial implementation; device testing pending)
-- [x] 0.7.0 — Advanced Multiplayer & Online Infrastructure (implementation; online deployment and multi-device validation pending)
+- [x] 0.7.0 — Advanced Multiplayer & Online Infrastructure (authoritative simulation and Render directory deployed; four-client and simulated-latency CI passed; public UDP hosting and physical-device validation pending)
 
 ## Dedicated server
 
@@ -107,7 +107,7 @@ The directory uses an in-memory room registry. Render's free web service can sle
 
 ## Validation
 
-GitHub Actions checks Godot 4.3 project import, main-scene startup, dedicated-server startup, and the matchmaking service API. Automated CI is not a substitute for real four-device testing. Public UDP connectivity, device input, session resume under packet loss, and high-latency behavior still require multi-device validation.
+GitHub Actions checks Godot 4.3 project import, main-scene startup, dedicated-server startup, and the matchmaking service API. It also launches four headless clients against one authoritative server, verifies session resume after a disconnect, and repeats the test with emulated 150 ms one-way latency, 30 ms jitter, and 1% packet loss. These are automated loopback tests, not real phones or public-internet tests. Public UDP connectivity and device-specific visual/touch behavior still require physical-device validation.
 
 ## License
 
