@@ -17,6 +17,7 @@ This project is independent and does not contain Subway Surfers source code, cha
 - Three-lane runner movement with keyboard and touch swipe controls
 - Procedural Skeleton3D runner rig with smoothly blended bone-driven run, jump, slide and fall poses
 - Four visual character identities with distinct outfit colors and accessories
+- More defined character faces, layered hoodie details, wrist cuffs, trouser accents and sneaker soles
 - Footstep dust particles
 - Endless railway, detailed city facades, roof equipment and generated station-side scenery
 - Animated decorative road traffic beside the tracks
@@ -87,7 +88,7 @@ The game creates its profile and settings file in the platform's Godot user-data
 - [x] 0.7.0 — Advanced Multiplayer & Online Infrastructure (authoritative simulation and Render directory deployed; four-client and simulated-latency CI passed)
 - [ ] 0.7.1 — Public Dedicated Server Deployment & Real Device Validation (public UDP host and physical-device tests pending)
 - [x] 0.8.0 — Complete Visual Overhaul & Character Reconstruction (procedural 3D city menu, improved runner model, detailed train/building geometry and redesigned HUD)
-- [ ] 0.9.0 — Advanced Character Animation & World Visuals (smoothly blended Skeleton3D poses, character identities and accessories, detailed modular metro stations, moving city traffic, atmospheric lighting, particles and camera improvements; manual build and gameplay validation pending)
+- [ ] 0.9.0 — Advanced Character Animation & World Visuals (smoothly blended Skeleton3D poses, more detailed character meshes and outfits, modular metro stations, moving city traffic, atmospheric lighting, particles and camera improvements; manual build and gameplay validation pending)
 
 ## Dedicated server
 
