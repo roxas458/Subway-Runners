@@ -654,6 +654,16 @@ func _on_viewport_resized() -> void:
 	main_frame.offset_top = -half_height
 	main_frame.offset_bottom = half_height
 	var compact := viewport_size.x < 760.0
+	if is_instance_valid(modal_panel):
+		var modal_width := minf(620.0, viewport_size.x - 32.0)
+		var modal_height := minf(580.0, viewport_size.y - 32.0)
+		modal_panel.size = Vector2(maxf(300.0, modal_width), maxf(300.0, modal_height))
+		modal_panel.position = -modal_panel.size * 0.5
+	if is_instance_valid(result_panel):
+		var result_width := minf(600.0, viewport_size.x - 32.0)
+		var result_height := minf(440.0, viewport_size.y - 32.0)
+		result_panel.size = Vector2(maxf(300.0, result_width), maxf(300.0, result_height))
+		result_panel.position = -result_panel.size * 0.5
 	if is_instance_valid(hero_grid):
 		hero_grid.columns = 1 if compact else 2
 	if is_instance_valid(preview_card):
