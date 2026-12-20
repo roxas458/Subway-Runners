@@ -97,14 +97,15 @@ func _create_railway(segment: Node3D) -> void:
 
 func _create_city_block(segment: Node3D, segment_z: float, segment_rng: RandomNumberGenerator, event_id: String) -> void:
 	var event_definition: Dictionary = WorldEventCatalog.get_definition(event_id)
-	if bool(event_definition.get("station", false)):
+	var is_station := bool(event_definition.get("station", false))
+	if is_station:
 		var station := StationEnvironment.new()
 		station.configure(int(absf(segment_z) * 31.0) + segment_index * 101, int(segment_index / 4) % 3)
 		segment.add_child(station)
-		if bool(event_definition.get("passing_train", false)) or segment_rng.randf() < 0.78:
-			var passing_train := PassingTrain.new()
-			passing_train.configure(int(absf(segment_z) * 37.0) + segment_index * 43, -1.0 if rng.randf() < 0.5 else 1.0)
-			segment.add_child(passing_train)
+	if bool(event_definition.get("passing_train", false)) or (is_station and segment_rng.randf() < 0.78):
+		var passing_train := PassingTrain.new()
+		passing_train.configure(int(absf(segment_z) * 37.0) + segment_index * 43, -1.0 if segment_rng.randf() < 0.5 else 1.0)
+		segment.add_child(passing_train)
 	var palette := [
 		Color(0.28, 0.38, 0.48),
 		Color(0.48, 0.39, 0.32),
@@ -114,12 +115,12 @@ func _create_city_block(segment: Node3D, segment_z: float, segment_rng: RandomNu
 	for side in [-1.0, 1.0]:
 		var building := CityBuilding.new()
 		var width := segment_rng.randf_range(4.0, 6.5)
-		var height := rng.randf_range(9.0, 19.0)
-		building.position = Vector3(side * rng.randf_range(12.0, 13.5), 0.0, -SEGMENT_LENGTH * 0.5)
+		var height := segment_rng.randf_range(9.0, 19.0)
+		building.position = Vector3(side * segment_rng.randf_range(12.0, 13.5), 0.0, -SEGMENT_LENGTH * 0.5)
 		segment.add_child(building)
 		building.configure(width, height, SEGMENT_LENGTH, palette[segment_rng.randi_range(0, palette.size() - 1)], int(absf(segment_z) * 13.0) + int(side * 100.0))
 		_create_streetlight(segment, side)
-		if not is_station and rng.randf() < 0.72:
+		if not is_station and segment_rng.randf() < 0.72:
 			var traffic := CityTraffic.new()
 			traffic.configure(int(absf(segment_z) * 29.0) + segment_index * 17, side)
 			segment.add_child(traffic)
