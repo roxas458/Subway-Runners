@@ -56,7 +56,12 @@ func _on_body_entered(body: Node3D) -> void:
 		return
 	if body.has_method("apply_powerup"):
 		body.apply_powerup(powerup_type)
-	queue_free()
+	var segment := get_parent()
+	var generator := segment.get_parent() if is_instance_valid(segment) else null
+	if is_instance_valid(generator) and generator.has_method("release_gameplay_object"):
+		generator.release_gameplay_object(self)
+	else:
+		queue_free()
 
 func pool_deactivate() -> void:
 	collected = true
