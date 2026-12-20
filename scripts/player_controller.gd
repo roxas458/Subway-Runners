@@ -100,11 +100,10 @@ func _physics_process(delta: float) -> void:
 		var collider := get_slide_collision(index).get_collider()
 		if collider and collider.is_in_group("hazards"):
 			if shield_charges > 0 or shield_time > 0.0:
-				if shield_charges > 0:
-					shield_charges -= 1
-				else:
-					shield_time = 0.0
-				powerup_changed.emit("shield_used", shield_time)
+				shield_charges = 0
+				shield_time = 0.0
+				displayed_powerup = ""
+				powerup_changed.emit("shield_used", 0.0)
 				if collider is Node:
 					collider.queue_free()
 				continue
