@@ -124,6 +124,7 @@ func finish_shared_run(distance: int) -> void:
 func _on_peer_connected(id: int) -> void:
 	if not is_host:
 		return
+	client_spawn_remote(id, "runner")
 	rpc_id(id, "client_spawn_remote", 1, "runner")
 	for existing_id in remote_runners.keys():
 		rpc_id(id, "client_spawn_remote", int(existing_id), str(remote_runners[existing_id].get_meta("skin_id", "runner")))
@@ -163,8 +164,9 @@ func server_register_player(skin_id: String) -> void:
 	rpc_id(sender_id, "client_spawn_remote", 1, "runner")
 	for existing_id in remote_runners.keys():
 		rpc_id(sender_id, "client_spawn_remote", int(existing_id), str(remote_runners[existing_id].get_meta("skin_id", "runner")))
+	client_spawn_remote(sender_id, skin_id)
 	rpc("client_spawn_remote", sender_id, skin_id)
-	peer_count_changed.emit(multiplayer.get_peers().size() + 1)
+	peer_count_changed(multiplayer.get_peers().size() + 1)
 	connection_status_changed.emit("Room active · %d/4 players" % (multiplayer.get_peers().size() + 1))
 
 @rpc("any_peer", "call_remote", "unreliable")
