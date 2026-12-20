@@ -92,6 +92,8 @@ jobs:
             grep "CLIENT_AUTH_STATE_OK id=$client" "multiplayer-client-$client.log"
           done
           grep "AUTHORITATIVE_RUN_STARTED" multiplayer-server.log
+          grep "CLIENT_RESUME_OK id=1" multiplayer-client-1.log
+          grep "PLAYER_RECONNECTED" multiplayer-server.log
 
       - name: Launch main scene headlessly
         shell: bash
