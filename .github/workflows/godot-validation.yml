@@ -46,7 +46,7 @@ jobs:
             echo "Dedicated server reported startup errors."
             exit 1
           fi
-          grep "SUBWAY_RUNNERS_SERVER_READY port=27123" dedicated-server.log
+          grep "SUBWAY_RUNNERS_AUTHORITATIVE_SERVER_READY port=27123" dedicated-server.log
 
       - name: Launch main scene headlessly
         shell: bash
