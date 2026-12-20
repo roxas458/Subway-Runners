@@ -33,6 +33,9 @@ var network_status_label: Label
 var invite_code_label: Label
 var address_input: LineEdit
 var port_input: SpinBox
+var lobby_state_label: Label
+var ready_button: Button
+var lobby_ready_toggle := false
 
 func _ready() -> void:
 	layer = 20
@@ -289,6 +292,11 @@ func _open_coop_preview() -> void:
 	var content := _modal_content("CO-OP RUNS", "Host a room or join a friend using their invite address.")
 	network_status_label = _label("Not connected", 14, Color(0.58, 0.84, 0.96))
 	content.add_child(network_status_label)
+	lobby_state_label = _label("Lobby · waiting for players", 13, Color(0.62, 0.88, 0.76))
+	content.add_child(lobby_state_label)
+	ready_button = _button("MARK READY", Vector2(190, 44), true)
+	ready_button.pressed.connect(_toggle_lobby_ready)
+	content.add_child(ready_button)
 	invite_code_label = _label("Invite code appears here after hosting.", 13, Color(1.0, 0.78, 0.24))
 	invite_code_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	content.add_child(invite_code_label)
@@ -318,8 +326,22 @@ func _open_coop_preview() -> void:
 	content.add_child(disconnect_button)
 	content.add_child(_label("LAN/direct IP in this version. Internet play may require port forwarding.", 11, Color(0.58, 0.68, 0.78)))
 	_add_close_button(content)
+	lobby_opened.emit()
 
-func set_network_status(message: String, invite_code: String = "") -> void:
+func _toggle_lobby_ready() -> void:
+	lobby_ready_toggle = not lobby_ready_toggle
+	ready_button.text = "READY ✓" if lobby_ready_toggle else "MARK READY"
+	ready_requested.emit(lobby_ready_toggle)
+
+func set_ready_button_state(value: bool) -> void:
+	lobby_ready_toggle = value
+	if is_instance_valid(ready_button):
+		ready_button.text = "READY ✓" if value else "MARK READY"
+
+func set_lobby_state(summary: String, all_ready: bool) -> void:
+	if is_instance_valid(lobby_state_label):
+		lobby_state_label.text = summary + (" · ALL READY" if all_ready else " · WAITING")
+(message: String, invite_code: String = "") -> void:
 	if is_instance_valid(network_status_label):
 		network_status_label.text = message
 	if is_instance_valid(invite_code_label) and not invite_code.is_empty():
