@@ -122,7 +122,7 @@ func try_collect_coin(coin: Area3D) -> void:
 	if not managers.is_empty() and managers[0].room_active:
 		managers[0].request_coin_claim(coin_id)
 		return
-	coin.collected = true
+	coin.set("collected", true)
 	coin_collected.emit(coin_id)
 	coin.queue_free()
 
