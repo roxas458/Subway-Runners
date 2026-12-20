@@ -29,6 +29,7 @@ var claimed_coins: Dictionary = {}
 var current_world_seed := 0
 var local_ready := false
 var lobby_all_ready := false
+var current_lobby_roster := ""
 var crashed_peers: Dictionary = {}
 
 func _ready() -> void:
@@ -93,6 +94,8 @@ func disconnect_room() -> void:
 	local_peer_id = 0
 	local_ready = false
 	ready_states.clear()
+	current_lobby_roster = ""
+	lobby_all_ready = false
 	claimed_coins.clear()
 	crashed_peers.clear()
 	for child in remote_root.get_children():
@@ -148,7 +151,8 @@ func _publish_lobby_state() -> void:
 			ready_ids.append(int(peer_id))
 	var total := multiplayer.get_peers().size() + 1 if is_host else maxi(1, ready_states.size())
 	var summary := "Lobby · %d/4 players · %d ready" % [total, ready_ids.size()]
-	var roster_text := get_lobby_roster_text()
+	current_lobby_roster = _build_lobby_roster_text()
+	var roster_text := current_lobby_roster
 	lobby_all_ready = can_start_run()
 	lobby_state_changed.emit(summary, lobby_all_ready, roster_text)
 	if is_host:
@@ -274,6 +278,9 @@ func server_set_ready(value: bool) -> void:
 	_publish_lobby_state()
 
 func get_lobby_roster_text() -> String:
+	return current_lobby_roster
+
+func _build_lobby_roster_text() -> String:
 	var peer_ids: Array = ready_states.keys()
 	peer_ids.sort()
 	var lines: PackedStringArray = []
@@ -294,6 +301,7 @@ func client_lobby_state(ready_ids: PackedInt32Array, total_players: int, roster_
 	var summary := "Lobby · %d/4 players · %d ready" % [total_players, ready_count]
 	var can_start := ready_count == total_players
 	lobby_all_ready = can_start
+	current_lobby_roster = roster_text
 	lobby_state_changed.emit(summary, can_start, roster_text)
 
 @rpc("any_peer", "call_remote", "unreliable")
