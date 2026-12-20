@@ -45,8 +45,8 @@ Subway Runners is being organized as a set of independent gameplay and service m
 3. **Gameplay modules (in progress):** input, movement, collision policy, coin claims/magnet attraction, timed power-ups and power-up definitions are extracted; remaining work includes hazard catalogs, deeper physics validation and multiplayer simulation parity.
 4. **World modules:** isolate deterministic generation, track segments, station themes and obstacle catalogs.
 5. **Presentation modules:** split menu pages, profile, shop, achievements, settings and HUD from UI construction.
-6. **Online modules:** isolate room/lobby, transport, replication, server authority and reconnect/session directory.
-7. **Validation:** add focused headless tests for service lifecycle, event contracts and module boundaries; perform manual Godot and multiplayer validation.
+6. **Online modules:** isolate room/lobby, transport, replication, server authority and reconnect/session directory. Dedicated-server mode now explicitly disables local movement prediction while a run is active; lane/jump/slide commands are submitted to the server and authoritative snapshots are applied to the local runner.
+7. **Validation:** add focused headless tests for service lifecycle, event contracts, movement physics and module boundaries; perform manual Godot and multiplayer validation. Automated source checks do not replace runtime validation.
 
 ## Current status
 
