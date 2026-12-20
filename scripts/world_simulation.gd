@@ -38,6 +38,20 @@ func tick(delta: float) -> void:
 		_update_weather_slot()
 	_apply_environment(delta)
 
+func set_quality(quality: String) -> void:
+	var particle_amount := 55
+	match quality:
+		"performance":
+			particle_amount = 24
+		"quality":
+			particle_amount = 100
+		_:
+			particle_amount = 55
+	if is_instance_valid(rain):
+		rain.amount = particle_amount
+	if is_instance_valid(snow):
+		snow.amount = maxi(16, int(particle_amount * 0.55))
+
 func get_weather_id() -> String:
 	return weather_id
 
