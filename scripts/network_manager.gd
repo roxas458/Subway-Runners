@@ -9,6 +9,8 @@ signal run_ended(host_distance: int)
 signal shared_coin_claimed(coin_id: String, collector_id: int)
 signal shared_powerup_claimed(powerup_id: String, collector_id: int, kind: String)
 signal run_results_changed(results: Dictionary)
+signal authoritative_state_received(distance: int, coins: int)
+signal local_runner_crashed
 signal connection_failed(message: String)
 
 const RunnerVisual = preload("res://scripts/runner_visual.gd")
@@ -44,6 +46,8 @@ var pending_room_code := ""
 var current_world_seed := 0
 var run_in_progress := false
 var restore_ready_on_connect := false
+var dedicated_server := false
+var resume_token := ""
 var local_ready := false
 var lobby_all_ready := false
 var current_lobby_roster := ""
@@ -68,6 +72,7 @@ func _ready() -> void:
 
 func host_room(port: int = DEFAULT_PORT) -> Error:
 	disconnect_room()
+	dedicated_server = false
 	peer = ENetMultiplayerPeer.new()
 	room_port = clampi(port, 1024, 65535)
 	var error := peer.create_server(room_port, MAX_REMOTE_PEERS)
@@ -88,6 +93,7 @@ func host_room(port: int = DEFAULT_PORT) -> Error:
 
 func join_room(address: String, port: int = DEFAULT_PORT) -> Error:
 	disconnect_room()
+	dedicated_server = false
 	last_host_address = address.strip_edges()
 	reconnect_attempts = 0
 	reconnecting = false
@@ -110,7 +116,8 @@ func join_room(address: String, port: int = DEFAULT_PORT) -> Error:
 		return OK
 	return _connect_to_address(last_host_address, port)
 
-func _connect_to_address(address: String, port: int) -> Error:
+func _connect_to_address(address: String, port: int, use_dedicated_server: bool = false) -> Error:
+	dedicated_server = use_dedicated_server
 	var clean_address := address.strip_edges()
 	if clean_address.is_empty():
 		return ERR_INVALID_PARAMETER
@@ -147,7 +154,7 @@ func _on_room_lookup_completed(_result: int, response_code: int, _headers: Packe
 		return
 	last_host_address = host
 	room_port = port
-	_connect_to_address(host, port)
+	_connect_to_address(host, port, true)
 
 func disconnect_room() -> void:
 	if multiplayer.multiplayer_peer != null:
@@ -158,6 +165,8 @@ func disconnect_room() -> void:
 	room_active = false
 	local_peer_id = 0
 	local_ready = false
+	dedicated_server = false
+	resume_token = ""
 	ready_states.clear()
 	current_lobby_roster = ""
 	lobby_all_ready = false
@@ -267,6 +276,10 @@ func _process(delta: float) -> void:
 	var visual_node = local_player.get("visual")
 	if is_instance_valid(visual_node):
 		animation_mode = str(visual_node.get("mode"))
+	if dedicated_server:
+		var controls: Dictionary = local_player.call("consume_network_input")
+		rpc_id(1, "server_submit_input", int(controls.get("lane", 1)), bool(controls.get("jump", false)), bool(controls.get("slide", false)))
+		return
 	var active_powerup := str(local_player.get("displayed_powerup"))
 	var powerup_seconds := float(local_player.call("_powerup_seconds_left"))
 	if is_host:
@@ -310,7 +323,7 @@ func is_powerup_claimed(powerup_id: String) -> bool:
 	return claimed_powerups.has(powerup_id)
 
 func submit_run_result(distance: int, coins: int) -> void:
-	if not room_active:
+	if not room_active or dedicated_server:
 		return
 	var safe_distance := clampi(distance, 0, 10000000)
 	var safe_coins := clampi(coins, 0, 1000000)
@@ -325,7 +338,7 @@ func _record_run_result(peer_id: int, distance: int, coins: int) -> void:
 	run_results_changed.emit(player_results.duplicate(true))
 
 func report_local_crash() -> void:
-	if not room_active:
+	if not room_active or dedicated_server:
 		return
 	if is_host:
 		_broadcast_player_crashed(local_peer_id)
@@ -366,7 +379,7 @@ func _on_connected_to_server() -> void:
 	reconnect_attempts = 0
 	local_peer_id = multiplayer.get_unique_id()
 	connection_status_changed.emit("Connected · registering player")
-	rpc_id(1, "server_register_player", local_skin)
+	rpc_id(1, "server_register_player", local_skin, resume_token)
 
 func _on_connection_failed() -> void:
 	if reconnect_attempts < MAX_RECONNECT_ATTEMPTS and not last_host_address.is_empty():
@@ -415,7 +428,7 @@ func _start_reconnect_attempt() -> void:
 	connection_status_changed.emit("Reconnecting to %s (%d/%d)…" % [last_host_address, reconnect_attempts, MAX_RECONNECT_ATTEMPTS])
 
 @rpc("any_peer", "call_remote", "reliable")
-func server_register_player(skin_id: String) -> void:
+func server_register_player(skin_id: String, _resume_token: String = "") -> void:
 	if not multiplayer.is_server():
 		return
 	var sender_id := multiplayer.get_remote_sender_id()
@@ -544,6 +557,20 @@ func server_submit_result(distance: int, coins: int) -> void:
 func client_run_result(peer_id: int, distance: int, coins: int) -> void:
 	_record_run_result(peer_id, distance, coins)
 
+@rpc("authority", "call_remote", "reliable")
+func client_resume_token(token: String) -> void:
+	resume_token = token
+
+@rpc("authority", "call_remote", "unreliable")
+func client_authoritative_state(peer_id: int, position: Vector3, velocity: Vector3, lane: int, _yaw: float, animation: String, powerup: String, seconds_left: float, authoritative_distance: int, authoritative_coins: int, speed: float, sliding: bool) -> void:
+	if not dedicated_server or peer_id != local_peer_id:
+		return
+	var local_player := get_tree().get_first_node_in_group("players")
+	if not is_instance_valid(local_player):
+		return
+	local_player.call("apply_authoritative_state", position, velocity, lane, animation, powerup, seconds_left, speed, sliding)
+	authoritative_state_received.emit(authoritative_distance, authoritative_coins)
+
 @rpc("any_peer", "call_remote", "reliable")
 func server_request_coin_claim(coin_id: String) -> void:
 	if not multiplayer.is_server():
@@ -590,6 +617,12 @@ func _broadcast_player_crashed(peer_id: int) -> void:
 	_apply_player_crashed(peer_id)
 
 func _apply_player_crashed(peer_id: int) -> void:
+	if peer_id == local_peer_id:
+		var local_player := get_tree().get_first_node_in_group("players")
+		if is_instance_valid(local_player):
+			local_player.set("alive", false)
+		local_runner_crashed.emit()
+		return
 	var runner: Node3D = remote_runners.get(peer_id)
 	if not is_instance_valid(runner):
 		return
@@ -675,6 +708,8 @@ func client_start_run(world_seed: int) -> void:
 	run_in_progress = true
 	current_world_seed = world_seed
 	claimed_coins.clear()
+	claimed_powerups.clear()
+	player_results.clear()
 	crashed_peers.clear()
 	run_started.emit(world_seed)
 
