@@ -61,6 +61,23 @@ func _run() -> void:
 	if style_mesh_counts["runner"] == style_mesh_counts["neon"] or style_mesh_counts["neon"] == style_mesh_counts["sunset"]:
 		_fail("Character accessory geometry is not sufficiently differentiated.")
 		return
+	# Matchmaking creates remote visuals before their _ready callback runs.
+	var remote_visual := RunnerVisual.new()
+	remote_visual.apply_skin(Color(0.55, 0.18, 0.92), Color(0.12, 0.95, 1.0))
+	remote_visual.apply_character_style("neon")
+	root.add_child(remote_visual)
+	await process_frame
+	var remote_styles: Dictionary = remote_visual.get("style_accessories")
+	var remote_outfits: Dictionary = remote_visual.get("outfit_accessories")
+	if not remote_styles["neon"].visible or not remote_outfits["neon"].visible:
+		_fail("Remote runner lost its selected appearance during initialization.")
+		return
+	var remote_jacket: StandardMaterial3D = remote_visual.get("jacket_material")
+	if remote_jacket.albedo_color != Color(0.34, 0.08, 0.66):
+		_fail("Remote runner did not preserve its selected jacket material.")
+		return
+	remote_visual.queue_free()
+	await process_frame
 	var bone_count := skeleton.get_bone_count()
 	visual.queue_free()
 	await process_frame
