@@ -7,7 +7,6 @@ var left_arm: MeshInstance3D
 var right_arm: MeshInstance3D
 var left_leg: MeshInstance3D
 var right_leg: MeshInstance3D
-var board: MeshInstance3D
 var run_time := 0.0
 var mode := "run"
 
@@ -55,32 +54,28 @@ func _build_model() -> void:
 	var skin := _material(Color(0.78, 0.54, 0.38), 0.9)
 	var accent := _material(Color(1.0, 0.72, 0.12), 0.55)
 
-	torso = _part(BoxMesh.new(), Vector3(0.0, 1.02, 0.0), Vector3(0.66, 0.72, 0.34), jacket)
-	head = _part(SphereMesh.new(), Vector3(0.0, 1.58, -0.015), Vector3(0.38, 0.42, 0.38), skin)
-	var hair := _part(SphereMesh.new(), Vector3(0.0, 1.73, 0.0), Vector3(0.40, 0.23, 0.40), dark)
-	var cap := _part(BoxMesh.new(), Vector3(0.0, 1.78, -0.07), Vector3(0.48, 0.10, 0.48), accent)
-	cap.rotation.x = -0.12
-
-	left_arm = _limb(Vector3(-0.43, 1.05, 0.0), jacket)
-	right_arm = _limb(Vector3(0.43, 1.05, 0.0), jacket)
-	left_leg = _limb(Vector3(-0.18, 0.43, 0.0), dark)
-	right_leg = _limb(Vector3(0.18, 0.43, 0.0), dark)
-	board = _part(BoxMesh.new(), Vector3(0.0, 0.10, 0.08), Vector3(0.72, 0.10, 1.25), accent)
-	board.visible = false
+	torso = _part(BoxMesh.new(), Vector3(0, 1.02, 0), Vector3(0.66, 0.72, 0.34), jacket)
+	head = _part(SphereMesh.new(), Vector3(0, 1.58, -0.015), Vector3(0.38, 0.42, 0.38), skin)
+	_part(SphereMesh.new(), Vector3(0, 1.73, 0), Vector3(0.40, 0.23, 0.40), dark)
+	_part(BoxMesh.new(), Vector3(0, 1.78, -0.07), Vector3(0.48, 0.10, 0.48), accent)
+	left_arm = _limb(Vector3(-0.43, 1.05, 0), jacket)
+	right_arm = _limb(Vector3(0.43, 1.05, 0), jacket)
+	left_leg = _limb(Vector3(-0.18, 0.43, 0), dark)
+	right_leg = _limb(Vector3(0.18, 0.43, 0), dark)
 
 func _limb(at: Vector3, material: Material) -> MeshInstance3D:
-	var limb := _part(CapsuleMesh.new(), at, Vector3(0.22, 0.58, 0.22), material)
-	return limb
+	return _part(CapsuleMesh.new(), at, Vector3(0.22, 0.58, 0.22), material)
 
 func _part(mesh: PrimitiveMesh, at: Vector3, dimensions: Vector3, material: Material) -> MeshInstance3D:
-	var node := MeshInstance3D.new()
-	mesh.size = dimensions if mesh is BoxMesh else mesh.size
-	if mesh is CapsuleMesh:
-		mesh.radius = 0.12 * maxf(dimensions.x, dimensions.z) / 0.22
-		mesh.height = dimensions.y
+	if mesh is BoxMesh:
+		(mesh as BoxMesh).size = dimensions
+	elif mesh is CapsuleMesh:
+		(mesh as CapsuleMesh).radius = dimensions.x * 0.5
+		(mesh as CapsuleMesh).height = dimensions.y
 	elif mesh is SphereMesh:
-		mesh.radius = 0.5
-		mesh.height = 1.0
+		(mesh as SphereMesh).radius = 0.5
+		(mesh as SphereMesh).height = 1.0
+	var node := MeshInstance3D.new()
 	node.mesh = mesh
 	node.position = at
 	node.material_override = material
