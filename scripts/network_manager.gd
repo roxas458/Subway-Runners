@@ -7,6 +7,8 @@ signal lobby_state_changed(summary: String, all_ready: bool, roster_text: String
 signal run_started(world_seed: int)
 signal run_ended(host_distance: int)
 signal shared_coin_claimed(coin_id: String, collector_id: int)
+signal shared_powerup_claimed(powerup_id: String, collector_id: int, kind: String)
+signal run_results_changed(results: Dictionary)
 signal connection_failed(message: String)
 
 const RunnerVisual = preload("res://scripts/runner_visual.gd")
@@ -14,6 +16,8 @@ const DEFAULT_PORT := 27015
 const MAX_REMOTE_PEERS := 3
 const STATE_SEND_INTERVAL := 1.0 / 20.0
 const INTERPOLATION_SPEED := 14.0
+const MAX_RECONNECT_ATTEMPTS := 3
+const RECONNECT_DELAY := 2.0
 
 var peer: ENetMultiplayerPeer
 var is_host := false
@@ -26,6 +30,14 @@ var local_skin := "runner"
 var remote_root: Node3D
 var ready_states: Dictionary = {}
 var claimed_coins: Dictionary = {}
+var claimed_powerups: Dictionary = {}
+var player_results: Dictionary = {}
+var last_positions: Dictionary = {}
+var last_state_ticks: Dictionary = {}
+var last_host_address := ""
+var reconnecting := false
+var reconnect_timer := 0.0
+var reconnect_attempts := 0
 var current_world_seed := 0
 var local_ready := false
 var lobby_all_ready := false
@@ -66,7 +78,10 @@ func host_room(port: int = DEFAULT_PORT) -> Error:
 
 func join_room(address: String, port: int = DEFAULT_PORT) -> Error:
 	disconnect_room()
-	var clean_address := address.strip_edges()
+	last_host_address = address.strip_edges()
+	reconnect_attempts = 0
+	reconnecting = false
+	var clean_address := last_host_address
 	if clean_address.is_empty():
 		connection_failed.emit("Enter the host IP address.")
 		return ERR_INVALID_PARAMETER
@@ -97,6 +112,12 @@ func disconnect_room() -> void:
 	current_lobby_roster = ""
 	lobby_all_ready = false
 	claimed_coins.clear()
+	claimed_powerups.clear()
+	player_results.clear()
+	last_positions.clear()
+	last_state_ticks.clear()
+	reconnecting = false
+	reconnect_timer = 0.0
 	crashed_peers.clear()
 	for child in remote_root.get_children():
 		child.queue_free()
@@ -159,6 +180,10 @@ func _publish_lobby_state() -> void:
 		rpc("client_lobby_state", ready_ids, total, roster_text)
 
 func _process(delta: float) -> void:
+	if reconnecting:
+		reconnect_timer -= delta
+		if reconnect_timer <= 0.0:
+			_start_reconnect_attempt()
 	for peer_id in remote_runners.keys():
 		var runner: Node3D = remote_runners[peer_id]
 		if not is_instance_valid(runner):
@@ -188,6 +213,8 @@ func start_shared_run(world_seed: int) -> void:
 		return
 	current_world_seed = world_seed
 	claimed_coins.clear()
+	claimed_powerups.clear()
+	player_results.clear()
 	crashed_peers.clear()
 	rpc("client_start_run", world_seed)
 
@@ -202,6 +229,32 @@ func request_coin_claim(coin_id: String) -> void:
 		_accept_coin_claim(local_peer_id, coin_id)
 	else:
 		rpc_id(1, "server_request_coin_claim", coin_id)
+
+func request_powerup_claim(powerup_id: String, kind: String) -> void:
+	if not room_active or powerup_id.is_empty():
+		return
+	if is_host:
+		_accept_powerup_claim(local_peer_id, powerup_id, kind)
+	else:
+		rpc_id(1, "server_request_powerup_claim", powerup_id, kind)
+
+func is_powerup_claimed(powerup_id: String) -> bool:
+	return claimed_powerups.has(powerup_id)
+
+func submit_run_result(distance: int, coins: int) -> void:
+	if not room_active:
+		return
+	var safe_distance := clampi(distance, 0, 10000000)
+	var safe_coins := clampi(coins, 0, 1000000)
+	if is_host:
+		_record_run_result(local_peer_id, safe_distance, safe_coins)
+		finish_shared_run(safe_distance)
+	else:
+		rpc_id(1, "server_submit_result", safe_distance, safe_coins)
+
+func _record_run_result(peer_id: int, distance: int, coins: int) -> void:
+	player_results[peer_id] = {"distance": distance, "coins": coins}
+	run_results_changed.emit(player_results.duplicate(true))
 
 func report_local_crash() -> void:
 	if not room_active:
@@ -229,6 +282,9 @@ func _on_peer_disconnected(id: int) -> void:
 		_remove_remote_runner(id)
 		ready_states.erase(id)
 		crashed_peers.erase(id)
+		last_positions.erase(id)
+		last_state_ticks.erase(id)
+		player_results.erase(id)
 		rpc("client_remove_remote", id)
 		peer_count_changed.emit(multiplayer.get_peers().size() + 1)
 		_publish_lobby_state()
@@ -238,17 +294,56 @@ func _on_peer_disconnected(id: int) -> void:
 
 func _on_connected_to_server() -> void:
 	room_active = true
+	reconnecting = false
+	reconnect_attempts = 0
 	local_peer_id = multiplayer.get_unique_id()
-	connection_status_changed.emit("Connected · waiting for room host")
+	connection_status_changed.emit("Connected · registering player")
 	rpc_id(1, "server_register_player", local_skin)
 
 func _on_connection_failed() -> void:
+	if reconnect_attempts < MAX_RECONNECT_ATTEMPTS and not last_host_address.is_empty():
+		_schedule_reconnect("Connection interrupted")
+		return
 	disconnect_room()
-	connection_failed.emit("Connection failed. Check the IP, port and firewall.")
+	connection_failed.emit("Connection failed. Check the server address and UDP port.")
 
 func _on_server_disconnected() -> void:
+	if reconnect_attempts < MAX_RECONNECT_ATTEMPTS and not last_host_address.is_empty():
+		_schedule_reconnect("Server connection lost")
+		return
 	disconnect_room()
-	connection_failed.emit("The room host disconnected.")
+	connection_failed.emit("The server disconnected.")
+
+func _schedule_reconnect(reason: String) -> void:
+	if multiplayer.multiplayer_peer != null:
+		multiplayer.multiplayer_peer.close()
+		multiplayer.multiplayer_peer = null
+	peer = null
+	room_active = false
+	is_host = false
+	local_peer_id = 0
+	reconnecting = true
+	reconnect_timer = RECONNECT_DELAY
+	for child in remote_root.get_children():
+		child.queue_free()
+	remote_runners.clear()
+	connection_status_changed.emit("%s · reconnecting (%d/%d)" % [reason, reconnect_attempts + 1, MAX_RECONNECT_ATTEMPTS])
+
+func _start_reconnect_attempt() -> void:
+	reconnecting = false
+	reconnect_attempts += 1
+	peer = ENetMultiplayerPeer.new()
+	var error := peer.create_client(last_host_address, room_port)
+	if error != OK:
+		peer = null
+		if reconnect_attempts < MAX_RECONNECT_ATTEMPTS:
+			_schedule_reconnect("Reconnect attempt failed")
+		else:
+			disconnect_room()
+			connection_failed.emit("Could not restore the server connection.")
+		return
+	multiplayer.multiplayer_peer = peer
+	connection_status_changed.emit("Reconnecting to %s (%d/%d)…" % [last_host_address, reconnect_attempts, MAX_RECONNECT_ATTEMPTS])
 
 @rpc("any_peer", "call_remote", "reliable")
 func server_register_player(skin_id: String) -> void:
@@ -309,10 +404,65 @@ func server_receive_state(position: Vector3, yaw: float) -> void:
 	if not multiplayer.is_server():
 		return
 	var sender_id := multiplayer.get_remote_sender_id()
-	if sender_id <= 1 or not multiplayer.get_peers().has(sender_id):
+	if sender_id <= 1 or not multiplayer.get_peers().has(sender_id) or not position.is_finite() or not is_finite(yaw):
 		return
-	client_update_remote(sender_id, position, yaw)
-	rpc("client_update_remote", sender_id, position, yaw)
+	var safe_position := position
+	safe_position.x = clampf(safe_position.x, -3.2, 3.2)
+	safe_position.y = clampf(safe_position.y, 0.0, 5.0)
+	var now := Time.get_ticks_msec()
+	if last_positions.has(sender_id):
+		var elapsed := maxf(0.001, float(now - int(last_state_ticks[sender_id])) / 1000.0)
+		var previous: Vector3 = last_positions[sender_id]
+		if previous.distance_to(safe_position) > 34.0 * elapsed + 3.0:
+			return
+	last_positions[sender_id] = safe_position
+	last_state_ticks[sender_id] = now
+	client_update_remote(sender_id, safe_position, yaw)
+	rpc("client_update_remote", sender_id, safe_position, yaw)
+
+@rpc("any_peer", "call_remote", "reliable")
+func server_request_powerup_claim(powerup_id: String, kind: String) -> void:
+	if not multiplayer.is_server():
+		return
+	var sender_id := multiplayer.get_remote_sender_id()
+	if not multiplayer.get_peers().has(sender_id):
+		return
+	_accept_powerup_claim(sender_id, powerup_id, kind)
+
+func _accept_powerup_claim(collector_id: int, powerup_id: String, kind: String) -> void:
+	if claimed_powerups.has(powerup_id) or not ["magnet", "shield", "boost"].has(kind):
+		return
+	var parts := powerup_id.split("-")
+	if parts.size() != 2 or not parts[0].is_valid_int() or not parts[1].is_valid_int():
+		return
+	claimed_powerups[powerup_id] = {"collector": collector_id, "kind": kind}
+	rpc("client_powerup_claimed", powerup_id, collector_id, kind)
+	_apply_powerup_claim(powerup_id, collector_id, kind)
+
+func _apply_powerup_claim(powerup_id: String, collector_id: int, kind: String) -> void:
+	for pickup in get_tree().get_nodes_in_group("powerups"):
+		if is_instance_valid(pickup) and str(pickup.get("network_id")) == powerup_id:
+			pickup.queue_free()
+	shared_powerup_claimed.emit(powerup_id, collector_id, kind)
+
+@rpc("authority", "call_remote", "reliable")
+func client_powerup_claimed(powerup_id: String, collector_id: int, kind: String) -> void:
+	claimed_powerups[powerup_id] = {"collector": collector_id, "kind": kind}
+	_apply_powerup_claim(powerup_id, collector_id, kind)
+
+@rpc("any_peer", "call_remote", "reliable")
+func server_submit_result(distance: int, coins: int) -> void:
+	if not multiplayer.is_server():
+		return
+	var sender_id := multiplayer.get_remote_sender_id()
+	if not multiplayer.get_peers().has(sender_id):
+		return
+	_record_run_result(sender_id, clampi(distance, 0, 10000000), clampi(coins, 0, 1000000))
+	rpc("client_run_result", sender_id, player_results[sender_id]["distance"], player_results[sender_id]["coins"])
+
+@rpc("authority", "call_remote", "reliable")
+func client_run_result(peer_id: int, distance: int, coins: int) -> void:
+	_record_run_result(peer_id, distance, coins)
 
 @rpc("any_peer", "call_remote", "reliable")
 func server_request_coin_claim(coin_id: String) -> void:
