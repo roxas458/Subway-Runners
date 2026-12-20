@@ -16,6 +16,7 @@ const DifficultyCurve = preload("res://scripts/gameplay/difficulty_curve.gd")
 const ObstacleCatalog = preload("res://scripts/gameplay/obstacle_catalog.gd")
 const TrainCatalog = preload("res://scripts/gameplay/train_catalog.gd")
 const WorldEventCatalog = preload("res://scripts/gameplay/world_event_catalog.gd")
+const WorldObjectPool = preload("res://scripts/gameplay/world_object_pool.gd")
 
 const TRACK_PALETTES := [Color(0.19, 0.22, 0.27), Color(0.24, 0.20, 0.18), Color(0.16, 0.24, 0.25), Color(0.22, 0.22, 0.29)]
 
@@ -24,11 +25,16 @@ var next_z := 0.0
 var seed_rng := RandomNumberGenerator.new()
 var segment_index := 0
 var world_seed := 0
+var object_pool: Node
+var last_safe_lane := 1
 
 func _ready() -> void:
 	if world_seed == 0:
 		seed_rng.randomize()
 		world_seed = seed_rng.randi_range(1, 2147483647)
+	object_pool = WorldObjectPool.new()
+	object_pool.name = "WorldObjectPool"
+	add_child(object_pool)
 	for index in SEGMENT_COUNT:
 		_create_segment(-float(index) * SEGMENT_LENGTH)
 
@@ -36,7 +42,9 @@ func update_ahead(player_z: float) -> void:
 	while next_z > player_z - SEGMENT_LENGTH * 5.0:
 		_create_segment(next_z)
 		if segments.size() > SEGMENT_COUNT + 2:
-			segments.pop_front().queue_free()
+			var expired: Node3D = segments.pop_front()
+			object_pool.release_segment(expired)
+			expired.queue_free()
 
 func _create_segment(z_position: float) -> void:
 	segment_index += 1
@@ -104,9 +112,11 @@ func _create_city_block(segment: Node3D, segment_z: float, segment_rng: RandomNu
 		station.configure(int(absf(segment_z) * 31.0) + segment_index * 101, int(segment_index / 4) % 3)
 		segment.add_child(station)
 	if bool(event_definition.get("passing_train", false)) or (is_station and segment_rng.randf() < 0.78):
-		var passing_train := PassingTrain.new()
-		passing_train.configure(int(absf(segment_z) * 37.0) + segment_index * 43, -1.0 if segment_rng.randf() < 0.5 else 1.0)
-		segment.add_child(passing_train)
+		var train_side := -1.0 if segment_rng.randf() < 0.5 else 1.0
+		var train_variant := segment_rng.randi_range(0, 2)
+		var train_key := "passing_train:%d:%d" % [train_variant, int(train_side)]
+		var passing_train := object_pool.acquire(train_key, Callable(self, "_make_passing_train").bind(int(absf(segment_z) * 37.0) + segment_index * 43, train_side, train_variant), segment, Vector3(train_side * 7.35, 0.0, -35.0))
+		passing_train.set_meta("pool_key", train_key)
 	var palette := [
 		Color(0.28, 0.38, 0.48),
 		Color(0.48, 0.39, 0.32),
@@ -120,52 +130,63 @@ func _create_city_block(segment: Node3D, segment_z: float, segment_rng: RandomNu
 		building.position = Vector3(side * segment_rng.randf_range(12.0, 13.5), 0.0, -SEGMENT_LENGTH * 0.5)
 		segment.add_child(building)
 		building.configure(width, height, SEGMENT_LENGTH, palette[segment_rng.randi_range(0, palette.size() - 1)], int(absf(segment_z) * 13.0) + int(side * 100.0))
-		_create_streetlight(segment, side)
 		if not is_station and segment_rng.randf() < 0.72:
 			var traffic := CityTraffic.new()
 			traffic.configure(int(absf(segment_z) * 29.0) + segment_index * 17, side)
 			segment.add_child(traffic)
+	_create_streetlights(segment)
 
-func _create_streetlight(segment: Node3D, side: float) -> void:
-	var pole := MeshInstance3D.new()
+func _create_streetlights(segment: Node3D) -> void:
 	var pole_mesh := CylinderMesh.new()
 	pole_mesh.top_radius = 0.055
 	pole_mesh.bottom_radius = 0.08
 	pole_mesh.height = 5.2
-	pole.mesh = pole_mesh
-	pole.position = Vector3(side * 5.5, 2.6, -SEGMENT_LENGTH * 0.65)
 	var metal := StandardMaterial3D.new()
 	metal.albedo_color = Color(0.16, 0.19, 0.23)
-	pole.material_override = metal
-	segment.add_child(pole)
-
-	var arm := MeshInstance3D.new()
+	segment.add_child(_make_multimesh(pole_mesh, metal, [
+		Vector3(-5.5, 2.6, -SEGMENT_LENGTH * 0.65),
+		Vector3(5.5, 2.6, -SEGMENT_LENGTH * 0.65)
+	]))
 	var arm_mesh := BoxMesh.new()
 	arm_mesh.size = Vector3(0.9, 0.08, 0.08)
-	arm.mesh = arm_mesh
-	arm.position = pole.position + Vector3(-side * 0.38, 2.35, 0)
-	arm.material_override = metal
-	segment.add_child(arm)
-
-	var lamp := MeshInstance3D.new()
+	segment.add_child(_make_multimesh(arm_mesh, metal, [
+		Vector3(-5.12, 4.95, -SEGMENT_LENGTH * 0.65),
+		Vector3(5.12, 4.95, -SEGMENT_LENGTH * 0.65)
+	]))
 	var lamp_mesh := BoxMesh.new()
 	lamp_mesh.size = Vector3(0.38, 0.16, 0.28)
-	lamp.mesh = lamp_mesh
-	lamp.position = pole.position + Vector3(-side * 0.78, 2.28, 0)
 	var glow := StandardMaterial3D.new()
 	glow.albedo_color = Color(1.0, 0.83, 0.48)
 	glow.emission_enabled = true
 	glow.emission = Color(0.8, 0.48, 0.16)
-	lamp.material_override = glow
-	segment.add_child(lamp)
+	segment.add_child(_make_multimesh(lamp_mesh, glow, [
+		Vector3(-4.72, 4.88, -SEGMENT_LENGTH * 0.65),
+		Vector3(4.72, 4.88, -SEGMENT_LENGTH * 0.65)
+	]))
+
+func _make_multimesh(mesh: Mesh, material: Material, positions: Array) -> MultiMeshInstance3D:
+	var data := MultiMesh.new()
+	data.transform_format = MultiMesh.TRANSFORM_3D
+	data.mesh = mesh
+	data.instance_count = positions.size()
+	for index in range(positions.size()):
+		data.set_instance_transform(index, Transform3D(Basis(), positions[index]))
+	var instance := MultiMeshInstance3D.new()
+	instance.multimesh = data
+	instance.material_override = material
+	return instance
 
 func _create_track_objects(segment: Node3D, segment_z: float, segment_rng: RandomNumberGenerator, difficulty: Dictionary, event_id: String) -> void:
-	# The opening two segments remain obstacle-free while introducing a readable coin path.
 	if absf(segment_z) < SEGMENT_LENGTH * 2.0:
 		_create_coin_line(segment)
 		return
 
-	var safe_lane := segment_rng.randi_range(0, 2)
+	var safe_candidates: Array[int] = []
+	for lane in range(3):
+		if absi(lane - last_safe_lane) <= 1:
+			safe_candidates.append(lane)
+	var safe_lane := safe_candidates[segment_rng.randi_range(0, safe_candidates.size() - 1)]
+	last_safe_lane = safe_lane
 	var obstacle_count := int(difficulty.get("obstacle_count", 1))
 	if event_id == "maintenance":
 		obstacle_count = mini(3, obstacle_count + 1)
@@ -175,42 +196,79 @@ func _create_track_objects(segment: Node3D, segment_z: float, segment_rng: Rando
 		var obstacle_lane := blocked_lanes[segment_rng.randi_range(0, blocked_lanes.size() - 1)]
 		var obstacle_z := -8.0 - float(obstacle_index) * 8.0
 		var obstacle_id := ObstacleCatalog.choose_id(segment_rng, int(difficulty.get("level", 1)), segment_rng.randf() < float(difficulty.get("train_chance", 0.08)))
+		var obstacle_position := Vector3((obstacle_lane - 1) * LANE_WIDTH, 0.0, obstacle_z)
 		if obstacle_id == "train":
-			var train := TrainObstacle.new()
-			train.configure(TrainCatalog.choose_variant(segment_rng))
-			train.position = Vector3((obstacle_lane - 1) * LANE_WIDTH, 0.0, obstacle_z)
-			segment.add_child(train)
+			var variant := TrainCatalog.choose_variant(segment_rng)
+			var pool_key := "train:%d" % variant
+			var train := object_pool.acquire(pool_key, Callable(self, "_make_train_obstacle").bind(variant), segment, obstacle_position)
+			train.set_meta("pool_key", pool_key)
 		else:
-			var obstacle := Obstacle.new()
-			obstacle.configure(obstacle_id)
-			obstacle.position = Vector3((obstacle_lane - 1) * LANE_WIDTH, 0.0, obstacle_z)
-			segment.add_child(obstacle)
+			var pool_key := "obstacle:%s" % obstacle_id
+			var obstacle := object_pool.acquire(pool_key, Callable(self, "_make_obstacle").bind(obstacle_id), segment, obstacle_position)
+			obstacle.set_meta("pool_key", pool_key)
 
 	var coin_count := int(difficulty.get("coin_count", 5))
 	for coin_index in range(coin_count):
-		var coin := Coin.new()
+		var coin_position := Vector3((safe_lane - 1) * LANE_WIDTH, 1.15, -7.0 - coin_index * 2.1)
+		var coin := object_pool.acquire("coin", Callable(self, "_make_coin"), segment, coin_position)
+		coin.set_meta("pool_key", "coin")
 		coin.network_id = "%d-%d" % [segment_index, coin_index]
-		coin.position = Vector3((safe_lane - 1) * LANE_WIDTH, 1.15, -7.0 - coin_index * 2.1)
-		segment.add_child(coin)
 		var managers := get_tree().get_nodes_in_group("network_manager")
 		if not managers.is_empty() and managers[0].is_coin_claimed(coin.network_id):
-			coin.queue_free()
+			object_pool.release("coin", coin)
 
 	if segment_rng.randf() < float(difficulty.get("powerup_chance", 0.34)):
-		var pickup := Powerup.new()
 		var types := ["magnet", "shield", "boost"]
-		pickup.configure(types[segment_rng.randi_range(0, types.size() - 1)])
+		var powerup_type: String = types[segment_rng.randi_range(0, types.size() - 1)]
+		var pool_key := "powerup:%s" % powerup_type
+		var pickup_position := Vector3((safe_lane - 1) * LANE_WIDTH, 1.35, -27.0)
+		var pickup := object_pool.acquire(pool_key, Callable(self, "_make_powerup").bind(powerup_type), segment, pickup_position)
+		pickup.set_meta("pool_key", pool_key)
 		pickup.network_id = "%d-%d" % [segment_index, 0]
-		pickup.position = Vector3((safe_lane - 1) * LANE_WIDTH, 1.35, -27.0)
-		segment.add_child(pickup)
 		var managers := get_tree().get_nodes_in_group("network_manager")
 		if not managers.is_empty() and managers[0].is_powerup_claimed(pickup.network_id):
-			pickup.queue_free()
+			object_pool.release(pool_key, pickup)
+
+func _make_obstacle(kind: String) -> Node:
+	var obstacle := Obstacle.new()
+	obstacle.configure(kind)
+	return obstacle
+
+func _make_train_obstacle(variant: int) -> Node:
+	var train := TrainObstacle.new()
+	train.configure(variant)
+	return train
+
+func _make_coin() -> Node:
+	return Coin.new()
+
+func _make_powerup(kind: String) -> Node:
+	var pickup := Powerup.new()
+	pickup.configure(kind)
+	return pickup
+
+func _make_passing_train(seed_value: int, side: float, variant: int) -> Node:
+	var train := PassingTrain.new()
+	train.configure(seed_value, side, variant)
+	return train
+
+func release_gameplay_object(instance: Node) -> void:
+	if not is_instance_valid(instance) or not is_instance_valid(object_pool):
+		if is_instance_valid(instance):
+			instance.queue_free()
+		return
+	var pool_key := str(instance.get_meta("pool_key", ""))
+	if pool_key.is_empty():
+		instance.queue_free()
+		return
+	object_pool.release(pool_key, instance)
+
+func get_pool_stats() -> Dictionary:
+	return object_pool.get_stats() if is_instance_valid(object_pool) else {}
 
 func _create_coin_line(segment: Node3D) -> void:
 	var coin_lane := 1
 	for coin_index in range(6):
-		var coin := Coin.new()
+		var coin := object_pool.acquire("coin", Callable(self, "_make_coin"), segment, Vector3(0.0, 1.15, -12.0 - coin_index * 2.1))
+		coin.set_meta("pool_key", "coin")
 		coin.network_id = "%d-%d" % [segment_index, coin_index]
-		coin.position = Vector3(0.0, 1.15, -12.0 - coin_index * 2.1)
-		segment.add_child(coin)
