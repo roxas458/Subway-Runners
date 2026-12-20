@@ -11,7 +11,7 @@ Subway Runners is being organized as a set of independent gameplay and service m
 | Core | Cross-module events and service lookup | `scripts/core/game_events.gd`, `scripts/core/module_registry.gd` |
 | Bootstrap | Composition root, startup and dependency wiring | `scripts/main.gd` |
 | Session | Run lifecycle, score, player/world/HUD ownership and frame updates | `scripts/session/game_session.gd` |
-| Gameplay | Input, runner movement, coin claims, timed power-ups and collisions | `scripts/gameplay/runner_input.gd`, `scripts/gameplay/coin_system.gd`, `scripts/gameplay/powerup_system.gd`, `scripts/player_controller.gd` |
+| Gameplay | Input, runner movement, coin claims, timed power-ups and collisions | `scripts/gameplay/runner_input.gd`, `scripts/gameplay/runner_movement.gd`, `scripts/gameplay/collision_system.gd`, `scripts/gameplay/coin_system.gd`, `scripts/gameplay/powerup_system.gd`, `scripts/gameplay/powerup_catalog.gd`, `scripts/player_controller.gd` |
 | World | Track generation, stations, trains, traffic and pickups | `scripts/track_generator.gd`, `scripts/station_environment.gd`, related world scripts |
 | Presentation | Menus, character visuals and HUD presentation | `scripts/menu_ui.gd`, `scripts/runner_visual.gd`, `scripts/hud.gd` |
 | Profile | Coins, unlocks, progression and preferences | `scripts/save_data.gd` |
@@ -42,7 +42,7 @@ Subway Runners is being organized as a set of independent gameplay and service m
 
 1. **Foundation (complete):** add global event bus, weak-reference service registry and document module boundaries.
 2. **Session extraction (in progress):** move run creation, teardown, score progression, world/player/HUD ownership and frame updates into `GameSession`.
-3. **Gameplay modules (in progress):** input, coin claims/magnet attraction and timed power-ups are extracted; next extract movement, collision policy and pickup catalogs.
+3. **Gameplay modules (in progress):** input, movement, collision policy, coin claims/magnet attraction, timed power-ups and power-up definitions are extracted; remaining work includes hazard catalogs, deeper physics validation and multiplayer simulation parity.
 4. **World modules:** isolate deterministic generation, track segments, station themes and obstacle catalogs.
 5. **Presentation modules:** split menu pages, profile, shop, achievements, settings and HUD from UI construction.
 6. **Online modules:** isolate room/lobby, transport, replication, server authority and reconnect/session directory.
@@ -50,4 +50,4 @@ Subway Runners is being organized as a set of independent gameplay and service m
 
 ## Current status
 
-The core foundation, `GameSession` extraction and first gameplay module split (`RunnerInput`, `CoinSystem`, `PowerUpSystem`) are committed. `main.gd` remains the composition root and handles online/UI orchestration; the session owns local run lifecycle and gameplay nodes. The game has not yet been run in Godot after this change; treat this as an architecture migration in progress, not a completed full rewrite.
+The core foundation, `GameSession` extraction and gameplay module split (`RunnerInput`, `RunnerMovement`, `CollisionSystem`, `CoinSystem`, `PowerUpSystem`, `PowerUpCatalog`) are committed. `main.gd` remains the composition root and handles online/UI orchestration; the session owns local run lifecycle and gameplay nodes. The game has not yet been run in Godot after this change; treat this as an architecture migration in progress, not a completed full rewrite.
