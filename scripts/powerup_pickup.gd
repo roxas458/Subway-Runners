@@ -59,7 +59,7 @@ func _on_body_entered(body: Node3D) -> void:
 	var segment := get_parent()
 	var generator := segment.get_parent() if is_instance_valid(segment) else null
 	if is_instance_valid(generator) and generator.has_method("release_gameplay_object"):
-		generator.release_gameplay_object(self)
+		generator.call("release_gameplay_object", self)
 	else:
 		queue_free()
 
