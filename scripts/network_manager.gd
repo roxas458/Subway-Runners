@@ -271,6 +271,7 @@ func start_shared_run(world_seed: int) -> void:
 
 func finish_shared_run(distance: int) -> void:
 	if is_host and room_active:
+		run_in_progress = false
 		rpc("client_end_run", distance)
 
 func request_coin_claim(coin_id: String) -> void:
@@ -640,6 +641,7 @@ func _remove_remote_runner(peer_id: int) -> void:
 
 @rpc("authority", "call_remote", "reliable")
 func client_start_run(world_seed: int) -> void:
+	run_in_progress = true
 	current_world_seed = world_seed
 	claimed_coins.clear()
 	crashed_peers.clear()
