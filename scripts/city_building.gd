@@ -27,6 +27,6 @@ func configure(width: float, height: float, depth: float, tint: Color, seed_valu
 			var pane := BoxMesh.new()
 			pane.size = Vector3(0.48, 0.72, 0.06)
 			window.mesh = pane
-			window.position = Vector3(-width * 0.5 + 0.8 + column * 1.5, 1.1 + floor_index * 2.2, -depth * 0.5 - 0.04)
+			window.position = Vector3(-width * 0.5 + 0.8 + column * 1.5, 1.1 + floor_index * 2.2, depth * 0.5 + 0.04)
 			window.material_override = window_material
 			add_child(window)
