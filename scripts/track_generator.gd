@@ -15,9 +15,13 @@ var segments: Array[Node3D] = []
 var next_z := 0.0
 var rng := RandomNumberGenerator.new()
 var segment_index := 0
+var world_seed := 0
 
 func _ready() -> void:
-	rng.randomize()
+	if world_seed == 0:
+		rng.randomize()
+	else:
+		rng.seed = world_seed
 	for index in SEGMENT_COUNT:
 		_create_segment(-float(index) * SEGMENT_LENGTH)
 
@@ -146,6 +150,7 @@ func _create_track_objects(segment: Node3D) -> void:
 	var coin_line := rng.randf() < 0.55
 	for coin_index in range(rng.randi_range(5, 8)):
 		var coin := Coin.new()
+		coin.network_id = "%d-%d" % [segment_index, coin_index]
 		if coin_line:
 			coin.position = Vector3((coin_lane - 1) * LANE_WIDTH, 1.15, -8.0 - coin_index * 2.1)
 		else:
