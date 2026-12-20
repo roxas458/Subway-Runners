@@ -229,9 +229,9 @@ func _on_shared_run_ended(host_distance: int) -> void:
 func _on_ready_requested(value: bool) -> void:
 	network_manager.set_local_ready(value)
 
-func _on_lobby_state_changed(summary: String, all_ready: bool) -> void:
-	menu_ui.set_lobby_state(summary, all_ready)
+func _on_lobby_state_changed(summary: String, all_ready: bool, roster_text: String) -> void:
+	menu_ui.set_lobby_state(summary, all_ready, roster_text)
 
 func _on_lobby_opened() -> void:
 	menu_ui.set_ready_button_state(network_manager.local_ready)
-	menu_ui.set_lobby_state("Lobby · %d/4 players" % network_manager.get_player_count(), network_manager.is_lobby_all_ready())
+	menu_ui.set_lobby_state("Lobby · %d/4 players" % network_manager.get_player_count(), network_manager.is_lobby_all_ready(), "")
