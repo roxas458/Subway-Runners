@@ -213,7 +213,7 @@ func _create_track_objects(segment: Node3D, segment_z: float, segment_rng: Rando
 		var coin_position := Vector3((safe_lane - 1) * LANE_WIDTH, 1.15, -7.0 - coin_index * 2.1)
 		var coin := object_pool.acquire("coin", Callable(self, "_make_coin"), segment, coin_position)
 		coin.set_meta("pool_key", "coin")
-		coin.set("network_id", "%d-%d" % [segment_index, coin_index]
+		coin.set("network_id", "%d-%d" % [segment_index, coin_index])
 		var managers := get_tree().get_nodes_in_group("network_manager")
 		if not managers.is_empty() and managers[0].is_coin_claimed(coin.network_id):
 			object_pool.release("coin", coin)
@@ -225,7 +225,7 @@ func _create_track_objects(segment: Node3D, segment_z: float, segment_rng: Rando
 		var pickup_position := Vector3((safe_lane - 1) * LANE_WIDTH, 1.35, -27.0)
 		var pickup := object_pool.acquire(pool_key, Callable(self, "_make_powerup").bind(powerup_type), segment, pickup_position)
 		pickup.set_meta("pool_key", pool_key)
-		pickup.set("network_id", "%d-%d" % [segment_index, 0]
+		pickup.set("network_id", "%d-%d" % [segment_index, 0])
 		var managers := get_tree().get_nodes_in_group("network_manager")
 		if not managers.is_empty() and managers[0].is_powerup_claimed(pickup.network_id):
 			object_pool.release(pool_key, pickup)
