@@ -3,9 +3,7 @@ extends Node
 signal changed(kind: String, seconds_left: float)
 signal shield_consumed
 
-const MAGNET_DURATION := 9.0
-const SHIELD_DURATION := 12.0
-const BOOST_DURATION := 5.0
+const PowerUpCatalog = preload("res://scripts/gameplay/powerup_catalog.gd")
 
 var magnet_time := 0.0
 var shield_time := 0.0
@@ -29,14 +27,19 @@ func apply_authoritative_state(kind: String, seconds_left: float) -> void:
 	_update_signal(true)
 
 func activate(kind: String) -> void:
+	var definition := PowerUpCatalog.get_definition(kind)
+	if definition.is_empty():
+		push_warning("PowerUpSystem: unknown power-up '%s'." % kind)
+		return
+	var duration := float(definition["duration"])
 	match kind:
 		"magnet":
-			magnet_time = MAGNET_DURATION
+			magnet_time = duration
 		"shield":
-			shield_time = SHIELD_DURATION
+			shield_time = duration
 			shield_charges = 1
 		"boost":
-			boost_time = BOOST_DURATION
+			boost_time = duration
 	_update_signal(true)
 
 func consume_shield() -> bool:
