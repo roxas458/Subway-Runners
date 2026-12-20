@@ -28,7 +28,7 @@ func _run() -> void:
 		visual.apply_character_style(skin_id)
 		visual.apply_skin(Color(0.2, 0.4, 0.7), Color(1.0, 0.7, 0.2))
 		await process_frame
-	for mode in ["idle", "run", "jump", "slide", "fall"]:
+		for mode in ["idle", "run", "jump", "slide", "fall"]:
 			visual.set_mode(mode)
 			await process_frame
 			if animation_player.current_animation != skin_id + "_" + mode:
