@@ -201,8 +201,9 @@ jobs:
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force -Path build/Windows | Out-Null
-          godot --headless --path . --export-release "Windows Desktop" build/Windows/SubwayRunners.exe
-          if ($LASTEXITCODE -ne 0) { throw "Godot Windows export failed with exit code $LASTEXITCODE" }
+          & $env:GODOT --headless --path . --export-release "Windows Desktop" build/Windows/SubwayRunners.exe 2>&1 | Tee-Object -FilePath build/Windows/export.log
+          $exportExitCode = $LASTEXITCODE
+          if ($exportExitCode -ne 0) { Get-Content build/Windows/export.log; throw "Godot Windows export failed with exit code $exportExitCode" }
           if (!(Test-Path build/Windows/SubwayRunners.exe)) { throw "Windows executable was not created" }
           if (!(Test-Path build/Windows/SubwayRunners.exe.pck)) { throw "Windows game data pack was not created" }
 
