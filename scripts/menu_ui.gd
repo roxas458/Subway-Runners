@@ -5,6 +5,8 @@ signal play_requested
 signal host_room_requested(port: int)
 signal join_room_requested(address: String, port: int)
 signal disconnect_room_requested
+signal ready_requested(value: bool)
+signal lobby_opened
 signal settings_changed(music_enabled: bool, sound_enabled: bool, quality: String)
 
 const RunnerVisual = preload("res://scripts/runner_visual.gd")
