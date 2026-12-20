@@ -45,7 +45,7 @@ The game creates its profile and settings file in the platform's Godot user-data
 - **D / Right Arrow:** move right
 - **Space / Up Arrow:** jump
 - **S / Down Arrow:** slide
-- **R:** legacy restart action (the current results screen provides replay)
+- **R:** restart after a run ends
 
 **Touch**
 - Swipe left/right to change lanes
@@ -63,7 +63,7 @@ The game creates its profile and settings file in the platform's Godot user-data
 
 ## Validation
 
-A GitHub Actions workflow runs Godot headless project import and main-scene startup checks on pushes and pull requests. The current source changes still require a successful workflow run and in-game testing before this version can be called a verified release.
+GitHub Actions has passed Godot 4.3 headless project import and main-scene startup checks for the current source revision. Device-specific visual and touch testing is still outstanding.
 
 ## License
 
