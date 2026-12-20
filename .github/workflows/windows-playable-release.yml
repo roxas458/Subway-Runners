@@ -1,0 +1,74 @@
+name: Windows playable release
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: subway-runners-windows-release
+  cancel-in-progress: false
+
+jobs:
+  windows-release:
+    name: Export and smoke-test Windows x64
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install Godot 4.3 and export templates
+        uses: chickensoft-games/setup-godot@v1
+        with:
+          version: 4.3.0
+          use-dotnet: false
+          include-templates: true
+
+      - name: Import project resources
+        shell: pwsh
+        run: |
+          godot --headless --editor --path . --quit 2>&1 | Tee-Object -FilePath godot-import.log
+          if ($LASTEXITCODE -ne 0) { throw "Godot import failed." }
+          if (Select-String -Path godot-import.log -Pattern 'SCRIPT ERROR|Parse Error|ERROR:') {
+            throw "Godot reported import or script errors."
+          }
+
+      - name: Export Windows x64 game
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path "build/Windows" | Out-Null
+          godot --headless --path . --export-release "Windows Desktop" "build/Windows/SubwayRunners.exe" 2>&1 | Tee-Object -FilePath godot-export.log
+          if ($LASTEXITCODE -ne 0) { throw "Windows export failed." }
+          if (!(Test-Path "build/Windows/SubwayRunners.exe")) { throw "Exported EXE is missing." }
+          if (!(Test-Path "build/Windows/SubwayRunners.pck")) { throw "Exported PCK is missing." }
+          $exe = Get-Item "build/Windows/SubwayRunners.exe"
+          $pck = Get-Item "build/Windows/SubwayRunners.pck"
+          if ($exe.Length -lt 1000000) { throw "Exported EXE is unexpectedly small." }
+          if ($pck.Length -lt 100000) { throw "Exported PCK is unexpectedly small." }
+          Write-Host "EXE: $($exe.Length) bytes"
+          Write-Host "PCK: $($pck.Length) bytes"
+
+      - name: Smoke-test exported game startup
+        shell: pwsh
+        run: |
+          $process = Start-Process -FilePath "build/Windows/SubwayRunners.exe" -ArgumentList @("--headless", "--quit-after", "5") -Wait -PassThru -NoNewWindow
+          if ($process.ExitCode -ne 0) {
+            throw "Exported game failed its headless startup smoke test (exit $($process.ExitCode))."
+          }
+
+      - name: Package playable Windows release
+        shell: pwsh
+        run: |
+          Compress-Archive -Path "build/Windows/SubwayRunners.exe", "build/Windows/SubwayRunners.pck" -DestinationPath "build/SubwayRunners-0.12.1-Windows-x64.zip" -Force
+          if (!(Test-Path "build/SubwayRunners-0.12.1-Windows-x64.zip")) { throw "Release ZIP was not created." }
+          Get-Item "build/SubwayRunners-0.12.1-Windows-x64.zip" | Format-List Name,Length
+
+      - name: Upload playable Windows build
+        uses: actions/upload-artifact@v4
+        with:
+          name: SubwayRunners-0.12.1-Windows-x64
+          path: build/SubwayRunners-0.12.1-Windows-x64.zip
+          if-no-files-found: error
+          retention-days: 14
