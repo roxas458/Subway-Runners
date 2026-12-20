@@ -157,6 +157,7 @@ func _on_room_lookup_completed(_result: int, response_code: int, _headers: Packe
 	_connect_to_address(host, port, true)
 
 func disconnect_room() -> void:
+	_set_local_runner_authority(false)
 	if multiplayer.multiplayer_peer != null:
 		multiplayer.multiplayer_peer.close()
 		multiplayer.multiplayer_peer = null
@@ -374,6 +375,11 @@ func _on_peer_disconnected(id: int) -> void:
 		connection_status_changed.emit("Player left · %d/4" % (multiplayer.get_peers().size() + 1))
 	else:
 		_remove_remote_runner(id)
+
+func _set_local_runner_authority(enabled: bool) -> void:
+	var local_player := get_tree().get_first_node_in_group("players")
+	if is_instance_valid(local_player) and local_player.has_method("set"):
+		local_player.set("network_authoritative", enabled)
 
 func _on_connected_to_server() -> void:
 	room_active = true
@@ -715,6 +721,7 @@ func _remove_remote_runner(peer_id: int) -> void:
 func client_start_run(world_seed: int) -> void:
 	run_in_progress = true
 	current_world_seed = world_seed
+	_set_local_runner_authority(dedicated_server)
 	claimed_coins.clear()
 	claimed_powerups.clear()
 	player_results.clear()
@@ -724,6 +731,7 @@ func client_start_run(world_seed: int) -> void:
 @rpc("authority", "call_remote", "reliable")
 func client_end_run(host_distance: int) -> void:
 	run_in_progress = false
+	_set_local_runner_authority(false)
 	run_ended.emit(host_distance)
 
 @rpc("authority", "call_remote", "reliable")
