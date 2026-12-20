@@ -201,9 +201,12 @@ jobs:
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force -Path build/Windows | Out-Null
-          & $env:GODOT --headless --path . --export-release "Windows Desktop" build/Windows/SubwayRunners.exe *> build/Windows/export.log
+          $godotConsole = Join-Path $env:USERPROFILE "godot/Godot_v4.3-stable_win64_console.exe"
+          if (!(Test-Path $godotConsole)) { throw "Godot console executable not found: $godotConsole" }
+          & $godotConsole --headless --path . --export-release "Windows Desktop" build/Windows/SubwayRunners.exe *> build/Windows/export.log
           $exportExitCode = $LASTEXITCODE
-          Get-Content build/Windows/export.log
+          if (Test-Path build/Windows/export.log) { Get-Content build/Windows/export.log }
+          if ($null -eq $exportExitCode) { throw "Godot console exporter did not return an exit code." }
           if ($exportExitCode -ne 0) { throw "Godot Windows export failed with exit code $exportExitCode" }
           if (!(Test-Path build/Windows/SubwayRunners.exe)) { throw "Windows executable was not created" }
           if (!(Test-Path build/Windows/SubwayRunners.exe.pck)) { throw "Windows game data pack was not created" }
