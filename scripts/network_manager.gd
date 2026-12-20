@@ -134,6 +134,7 @@ func _on_peer_connected(id: int) -> void:
 
 func _on_peer_disconnected(id: int) -> void:
 	if is_host:
+		_remove_remote_runner(id)
 		rpc("client_remove_remote", id)
 		peer_count_changed.emit(multiplayer.get_peers().size() + 1)
 		connection_status_changed.emit("Player left · %d/4" % (multiplayer.get_peers().size() + 1))
