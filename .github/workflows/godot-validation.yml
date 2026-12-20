@@ -48,6 +48,51 @@ jobs:
           fi
           grep "SUBWAY_RUNNERS_AUTHORITATIVE_SERVER_READY port=27123" dedicated-server.log
 
+      - name: Four-client authoritative multiplayer smoke test
+        shell: bash
+        run: |
+          set -euo pipefail
+          port=27124
+          godot --headless --path . res://scenes/dedicated_server.tscn -- --port=$port > multiplayer-server.log 2>&1 &
+          server_pid=$!
+          client_pids=()
+          cleanup() {
+            for pid in "\${client_pids[@]}"; do kill "$pid" 2>/dev/null || true; done
+            kill "$server_pid" 2>/dev/null || true
+            wait "$server_pid" 2>/dev/null || true
+          }
+          trap cleanup EXIT
+          ready=0
+          for attempt in $(seq 1 50); do
+            if grep -q "SUBWAY_RUNNERS_AUTHORITATIVE_SERVER_READY port=$port" multiplayer-server.log; then
+              ready=1
+              break
+            fi
+            sleep 0.1
+          done
+          if [ "$ready" -ne 1 ]; then
+            cat multiplayer-server.log
+            echo "Dedicated server did not start."
+            exit 1
+          fi
+          for client in 1 2 3 4; do
+            godot --headless --path . --script res://tests/dedicated_client_smoke.gd -- --port=$port --client-id=$client > "multiplayer-client-$client.log" 2>&1 &
+            client_pids+=("$!")
+          done
+          status=0
+          for pid in "\${client_pids[@]}"; do
+            if ! wait "$pid"; then status=1; fi
+          done
+          if [ "$status" -ne 0 ]; then
+            cat multiplayer-server.log
+            for client in 1 2 3 4; do cat "multiplayer-client-$client.log"; done
+            exit 1
+          fi
+          for client in 1 2 3 4; do
+            grep "CLIENT_AUTH_STATE_OK id=$client" "multiplayer-client-$client.log"
+          done
+          grep "AUTHORITATIVE_RUN_STARTED" multiplayer-server.log
+
       - name: Launch main scene headlessly
         shell: bash
         run: |
