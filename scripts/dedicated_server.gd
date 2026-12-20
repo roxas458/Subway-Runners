@@ -101,6 +101,7 @@ func _on_peer_disconnected(peer_id: int) -> void:
 	if player_skins.has(peer_id):
 		disconnected_at[peer_id] = Time.get_ticks_msec()
 		print("PLAYER_DISCONNECTED peer=%d reconnect_grace_seconds=30" % peer_id)
+		_publish_lobby()
 
 func _physics_process(delta: float) -> void:
 	if is_instance_valid(directory_request):
