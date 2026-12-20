@@ -157,6 +157,9 @@ func _create_track_objects(segment: Node3D) -> void:
 			var lane_choice := rng.randi_range(0, 2)
 			coin.position = Vector3((lane_choice - 1) * LANE_WIDTH, 1.15, -8.0 - coin_index * 2.1)
 		segment.add_child(coin)
+		var managers := get_tree().get_nodes_in_group("network_manager")
+		if not managers.is_empty() and managers[0].is_coin_claimed(coin.network_id):
+			coin.queue_free()
 
 	if rng.randf() < 0.34:
 		var pickup := Powerup.new()
