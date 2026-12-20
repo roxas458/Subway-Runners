@@ -4,7 +4,7 @@ An original 3D endless runner built as an independent game project, with coopera
 
 ## Project status
 
-**Current version:** 0.12.1 — Advanced Procedural Content & World Optimization (development)  
+**Current version:** 0.13.0 — Advanced World Simulation & Living Environment (development)  
 **Engine:** Godot 4.3  
 **Language:** GDScript  
 **Planned platforms:** Windows, Android, iOS
@@ -37,6 +37,12 @@ This project is independent and does not contain Subway Surfers source code, cha
 - Distance-based difficulty profiles controlling obstacle density, train frequency, coin trails and power-up placement
 - Seeded station, express-train and track-maintenance world events
 - Four procedural segment layouts: standard, staggered, express corridor and maintenance weave
+- Five procedural metro station architectures, including open-air platforms and a multi-level interchange
+- Seeded railway junction and signal disruption events
+- Deterministic day/night cycle with sunrise, daytime, sunset and night lighting
+- Seeded dynamic weather states: clear, rain, fog and snow
+- Lightweight CPU precipitation particles with scalable mobile quality presets
+- Train acceleration and braking profiles based on local track position
 - A guaranteed open lane in generated obstacle patterns
 - Segment recycling that retains the existing bounded world window
 - Reusable object pools for obstacles, trains, coins and power-ups
@@ -137,6 +143,7 @@ The game creates its profile and settings file in the platform's Godot user-data
 - [x] 0.11.0 — Advanced Gameplay Validation & Multiplayer Physics (server-authoritative movement input, jump/slide snapshots, obstacle collision handling and physics regression smoke test; runtime validation pending)
 - [ ] 0.12.0 — Advanced World Generation & Gameplay Systems (seeded modular segments, obstacle/train/event catalogs, dynamic difficulty and deterministic generation regression test; Godot CI validation pending)
 - [ ] 0.12.1 — Advanced Procedural Content & World Optimization (gameplay object pooling, three moving train variants, safe-route continuity, batched streetlights and four-client streaming regression tests; Godot CI validation pending)
+- [ ] 0.13.0 — Advanced World Simulation & Living Environment (five station layouts, junction and signal events, deterministic day/night and weather, precipitation and mobile quality budgets; Godot CI validation pending)
 
 ## Dedicated server
 
@@ -188,3 +195,11 @@ Code is licensed under MIT. Any third-party assets added later will be documente
 - Streetlights use three `MultiMeshInstance3D` batches rather than six individual mesh instances per segment.
 - Safe lanes are selected from the previous segment's lane and its adjacent lanes to avoid abrupt, unfair route changes.
 - The world-generation smoke test creates four independent world generators with one shared seed, advances their streaming windows and compares generated segment signatures.
+
+
+### World simulation 0.13.0 (development)
+- `scripts/world_simulation.gd` owns seeded time-of-day, weather selection, sky/fog/light transitions and low-cost precipitation.
+- The host-selected run seed is now generated for offline runs as well as co-op runs and is shared with the world simulation, keeping all clients on the same initial world conditions.
+- Rain and snow use bounded `CPUParticles3D` emitters for the GL Compatibility renderer. Performance, balanced and quality presets adjust particle budgets.
+- Station architecture now has five variants. New seeded railway junction and signal disruption events add infrastructure variety without changing the three-lane collision layout.
+- Passing trains accelerate and brake according to their position along the segment.
