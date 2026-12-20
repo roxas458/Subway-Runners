@@ -113,7 +113,7 @@ func _create_city_block(segment: Node3D, segment_z: float, segment_rng: RandomNu
 		segment.add_child(station)
 	if bool(event_definition.get("passing_train", false)) or (is_station and segment_rng.randf() < 0.78):
 		var train_side := -1.0 if segment_rng.randf() < 0.5 else 1.0
-		var train_variant := segment_rng.randi_range(0, 2)
+		var train_variant := TrainCatalog.choose_passing_variant(segment_rng)
 		var train_key := "passing_train:%d:%d" % [train_variant, int(train_side)]
 		var passing_train := object_pool.acquire(train_key, Callable(self, "_make_passing_train").bind(int(absf(segment_z) * 37.0) + segment_index * 43, train_side, train_variant), segment, Vector3(train_side * 7.35, 0.0, -35.0))
 		passing_train.set_meta("pool_key", train_key)
