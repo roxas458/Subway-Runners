@@ -126,16 +126,16 @@ func _build_interface() -> void:
 
 	modal_panel = PanelContainer.new()
 	modal_panel.set_anchors_preset(Control.PRESET_CENTER)
-	modal_panel.position = Vector2(-310, -250)
 	modal_panel.size = Vector2(620, 500)
+	modal_panel.position = Vector2(-310, -250)
 	modal_panel.add_theme_stylebox_override("panel", _panel_style(Color(0.035, 0.075, 0.13, 0.99), Color(0.16, 0.62, 0.82, 0.9), 20))
 	root.add_child(modal_panel)
 	modal_panel.hide()
 
 	result_panel = PanelContainer.new()
 	result_panel.set_anchors_preset(Control.PRESET_CENTER)
-	result_panel.position = Vector2(-300, -220)
 	result_panel.size = Vector2(600, 440)
+	result_panel.position = Vector2(-300, -220)
 	result_panel.add_theme_stylebox_override("panel", _panel_style(Color(0.035, 0.075, 0.13, 0.98), Color(0.96, 0.67, 0.20, 0.9), 22))
 	root.add_child(result_panel)
 	result_panel.hide()
@@ -210,7 +210,7 @@ func _select_or_buy_skin() -> void:
 
 func _open_shop() -> void:
 	_clear_modal()
-	var margin := _modal_content("RUNNER COLLECTION", "Unlock new outfits with coins earned in your runs.")
+	var margin := _modal_content("RUNNER COLLECTION", "Wallet: %d coins · unlock outfits earned in your runs." % save_data.get_coins())
 	var list := VBoxContainer.new()
 	list.add_theme_constant_override("separation", 12)
 	margin.add_child(list)
@@ -287,7 +287,7 @@ func _on_quality_selected(index: int) -> void:
 func _emit_settings() -> void:
 	settings_changed.emit(bool(save_data.get_setting("music", true)), bool(save_data.get_setting("sound", true)), str(save_data.get_setting("quality", "balanced")))
 
-func _modal_content(heading: String, description: String) -> MarginContainer:
+func _modal_content(heading: String, description: String) -> VBoxContainer:
 	modal_panel.show()
 	var margin := MarginContainer.new()
 	margin.add_theme_constant_override("margin_left", 28)
@@ -300,7 +300,7 @@ func _modal_content(heading: String, description: String) -> MarginContainer:
 	margin.add_child(column)
 	column.add_child(_label(heading, 26, Color.WHITE))
 	column.add_child(_label(description, 13, Color(0.6, 0.76, 0.86)))
-	return margin
+	return column
 
 func _add_close_button(parent: VBoxContainer) -> void:
 	var close := _button("CLOSE", Vector2(140, 44))
