@@ -71,6 +71,20 @@ func _run() -> void:
 	if simulation_a.get_weather_id() not in ["clear", "rain", "fog", "snow"]:
 		_fail("World simulation selected an unsupported weather state.")
 		return
+	simulation_a.set_quality("performance")
+	simulation_b.set_quality("performance")
+	if simulation_a.rain.amount != 24 or simulation_a.snow.amount != 16:
+		_fail("Performance weather preset exceeds its mobile particle budget.")
+		return
+	simulation_a.set_quality("quality")
+	if simulation_a.rain.amount != 100 or simulation_a.snow.amount != 55:
+		_fail("Quality weather preset did not restore its particle budget.")
+		return
+	simulation_a.tick(75.0)
+	simulation_b.tick(75.0)
+	if simulation_a.get_weather_id() != simulation_b.get_weather_id() or simulation_a.get_time_of_day() != simulation_b.get_time_of_day():
+		_fail("Weather and time-of-day schedules diverged for identical seeds.")
+		return
 	simulation_a.free()
 	simulation_b.free()
 
