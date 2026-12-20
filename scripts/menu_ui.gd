@@ -311,7 +311,7 @@ func _open_coop_preview() -> void:
 	address_input.custom_minimum_size = Vector2(0, 42)
 	content.add_child(address_input)
 	var join_button := _button("JOIN ROOM", Vector2(190, 48))
-	join_button.pressed.connect(func(): join_room_requested.emit(address_input.text.strip_edges(), int(port_input.value)))
+	join_button.pressed.connect(_submit_join_request)
 	content.add_child(join_button)
 	var disconnect_button := _button("DISCONNECT", Vector2(160, 40))
 	disconnect_button.pressed.connect(func(): disconnect_room_requested.emit())
@@ -511,3 +511,13 @@ func _on_viewport_resized() -> void:
 		else:
 			for action_index in range(action_grid.get_child_count()):
 				action_grid.get_child(action_index).custom_minimum_size = [Vector2(230, 58), Vector2(125, 58), Vector2(145, 58), Vector2(165, 58)][action_index]
+
+func _submit_join_request() -> void:
+	var address := address_input.text.strip_edges()
+	var port := int(port_input.value)
+	var parts := address.split(":")
+	if parts.size() == 2 and parts[1].is_valid_int():
+		address = parts[0]
+		port = clampi(int(parts[1]), 1024, 65535)
+		port_input.value = port
+	join_room_requested.emit(address, port)
