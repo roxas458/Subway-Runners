@@ -137,11 +137,11 @@ func _physics_process(delta: float) -> void:
 
 func _update_camera() -> void:
 	if camera:
-		var target_position := Vector3(0, 5.15, 11.2)
-		camera.position = camera.position.lerp(target_position, 0.12)
-		var look_target := global_position + Vector3(0, 1.05, -7.0)
+		var target_position := Vector3(0, 4.45, 8.8)
+		camera.position = camera.position.lerp(target_position, 1.0 - exp(-7.5 * get_physics_process_delta_time()))
+		var look_target := global_position + Vector3(0, 1.15, -5.8)
 		camera.look_at(look_target, Vector3.UP)
-		camera.fov = lerpf(camera.fov, 68.0 + minf(forward_speed - 13.0, 7.0) * 0.65, 0.08)
+		camera.fov = lerpf(camera.fov, 63.0 + minf(forward_speed - 13.0, 7.0) * 0.45, 1.0 - exp(-4.0 * get_physics_process_delta_time()))
 
 func consume_network_input() -> Dictionary:
 	var input_state := {
@@ -242,10 +242,10 @@ func _build_character() -> void:
 func _build_camera() -> void:
 	camera = Camera3D.new()
 	camera.current = true
-	camera.fov = 70.0
+	camera.fov = 63.0
 	add_child(camera)
-	camera.position = Vector3(0, 5.15, 11.2)
-	camera.look_at(global_position + Vector3(0, 1.05, -7.0), Vector3.UP)
+	camera.position = Vector3(0, 4.45, 8.8)
+	camera.look_at(global_position + Vector3(0, 1.15, -5.8), Vector3.UP)
 
 func _start_slide() -> void:
 	sliding = true
