@@ -15,6 +15,7 @@ var skin_material: StandardMaterial3D
 var shoe_material: StandardMaterial3D
 var dust_particles: CPUParticles3D
 var bone_ids := {}
+var base_bone_rests := {}
 var target_bone_rotations := {}
 var style_accessories := {}
 var outfit_accessories := {}
@@ -120,8 +121,24 @@ func apply_character_style(next_style_id: String) -> void:
 		_:
 			_set_material_color(jacket_material, Color(0.06, 0.42, 0.66))
 			_set_material_color(accent_material, Color(1.0, 0.72, 0.12))
+	_apply_style_proportions()
 	if is_instance_valid(animation_player):
 		animation_player.play(_animation_clip_name())
+
+func _apply_style_proportions() -> void:
+	var scale_by_bone := {}
+	match style_id:
+		"neon":
+			scale_by_bone = {"spine": Vector3(0.96, 1.02, 1.0), "head": Vector3(1.02, 1.02, 1.02), "left_upper_arm": Vector3(1.0, 1.06, 1.0), "right_upper_arm": Vector3(1.0, 1.06, 1.0)}
+		"sunset":
+			scale_by_bone = {"spine": Vector3(0.96, 1.0, 1.0), "head": Vector3(0.98, 0.98, 0.98), "left_thigh": Vector3(1.0, 1.08, 1.0), "right_thigh": Vector3(1.0, 1.08, 1.0), "left_shin": Vector3(1.0, 1.05, 1.0), "right_shin": Vector3(1.0, 1.05, 1.0)}
+		"forest":
+			scale_by_bone = {"spine": Vector3(1.10, 1.02, 1.06), "head": Vector3(1.04, 1.04, 1.04), "left_upper_arm": Vector3(1.08, 1.0, 1.08), "right_upper_arm": Vector3(1.08, 1.0, 1.08), "left_thigh": Vector3(1.04, 0.96, 1.04), "right_thigh": Vector3(1.04, 0.96, 1.04)}
+	for bone_name in base_bone_rests:
+		var bone_index := int(bone_ids[bone_name])
+		var rest: Transform3D = base_bone_rests[bone_name]
+		var bone_scale: Vector3 = scale_by_bone.get(bone_name, Vector3.ONE)
+		skeleton.set_bone_rest(bone_index, Transform3D(rest.basis.scaled(bone_scale), rest.origin))
 
 func _set_material_color(material: StandardMaterial3D, color: Color) -> void:
 	if is_instance_valid(material):
@@ -383,7 +400,9 @@ func _add_bone(bone_name: String, parent_index: int, origin: Vector3) -> void:
 	skeleton.add_bone(bone_name)
 	if parent_index >= 0:
 		skeleton.set_bone_parent(index, parent_index)
-	skeleton.set_bone_rest(index, Transform3D(Basis.IDENTITY, origin))
+	var rest := Transform3D(Basis.IDENTITY, origin)
+	skeleton.set_bone_rest(index, rest)
+	base_bone_rests[bone_name] = rest
 	bone_ids[bone_name] = index
 
 func _accessory_container(style_id: String) -> Node3D:
