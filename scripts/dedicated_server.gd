@@ -230,7 +230,7 @@ func server_report_crash() -> void:
 		return
 	crashed_players[sender] = true
 	rpc("client_player_crashed", sender)
- 
+
 @rpc("any_peer", "call_remote", "reliable")
 func server_submit_result(distance: int, coins: int) -> void:
 	var sender := multiplayer.get_remote_sender_id()
