@@ -2,6 +2,7 @@ extends Node3D
 ## Decorative train passing beside the playable railway. No collision or gameplay authority.
 
 var speed := 8.0
+var cruise_speed := 8.0
 var _time := 0.0
 var train_variant := 0
 const TrainCatalog = preload("res://scripts/gameplay/train_catalog.gd")
@@ -11,12 +12,16 @@ func configure(seed_value: int, side: float, variant: int = 0) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed_value
 	var profile: Dictionary = TrainCatalog.get_passing_variant(train_variant)
-	speed = rng.randf_range(float(profile["speed_min"]), float(profile["speed_max"]))
+	cruise_speed = rng.randf_range(float(profile["speed_min"]), float(profile["speed_max"]))
+	speed = cruise_speed * 0.62
 	position = Vector3(side * 7.35, 0.0, -35.0)
 	_build_train(rng, side, train_variant)
 
 func _process(delta: float) -> void:
 	_time += delta
+	var progress := clampf((position.z + 35.0) / 17.0, 0.0, 1.0)
+	var braking := clampf((position.z + 7.0) / 24.0, 0.0, 1.0)
+	speed = cruise_speed * lerpf(0.62, 1.0, progress) * lerpf(1.0, 0.72, braking)
 	position.z += speed * delta
 	position.y = sin(_time * 2.2) * 0.018
 
