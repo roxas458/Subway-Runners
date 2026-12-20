@@ -14,6 +14,7 @@ const PassingTrain = preload("res://scripts/passing_train.gd")
 const WorldSegment = preload("res://scripts/world_segment.gd")
 const DifficultyCurve = preload("res://scripts/gameplay/difficulty_curve.gd")
 const ObstacleCatalog = preload("res://scripts/gameplay/obstacle_catalog.gd")
+const TrainCatalog = preload("res://scripts/gameplay/train_catalog.gd")
 const WorldEventCatalog = preload("res://scripts/gameplay/world_event_catalog.gd")
 
 const TRACK_PALETTES := [Color(0.19, 0.22, 0.27), Color(0.24, 0.20, 0.18), Color(0.16, 0.24, 0.25), Color(0.22, 0.22, 0.29)]
@@ -176,7 +177,7 @@ func _create_track_objects(segment: Node3D, segment_z: float, segment_rng: Rando
 		var obstacle_id := ObstacleCatalog.choose_id(segment_rng, int(difficulty.get("level", 1)), segment_rng.randf() < float(difficulty.get("train_chance", 0.08)))
 		if obstacle_id == "train":
 			var train := TrainObstacle.new()
-			train.configure(segment_rng.randi_range(0, 2))
+			train.configure(TrainCatalog.choose_variant(segment_rng))
 			train.position = Vector3((obstacle_lane - 1) * LANE_WIDTH, 0.0, obstacle_z)
 			segment.add_child(train)
 		else:
