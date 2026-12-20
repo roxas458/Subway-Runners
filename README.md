@@ -4,7 +4,7 @@ An original 3D endless runner built as an independent game project, with coopera
 
 ## Project status
 
-**Current version:** 0.10.0 — Complete Visual Overhaul (development)  
+**Current version:** 0.10.0 — Character Asset Upgrade (development)  
 **Engine:** Godot 4.3  
 **Language:** GDScript  
 **Planned platforms:** Windows, Android, iOS
@@ -35,6 +35,16 @@ This project is independent and does not contain Subway Surfers source code, cha
 - Coin trails and collectible power-ups
 - Magnet, one-hit shield and temporary speed boost
 - Progressive difficulty and persistent distance record
+
+### Character asset upgrade (0.10.0)
+- Four distinct original character identities: Street Runner, Neon Rider, Sunset Sprinter and Forest Dash
+- Separate hair silhouettes, headwear and outfit geometry for each identity
+- Per-character skeleton proportions for torso, head, arms and legs
+- Procedural seamless noise-based fabric textures with independent material tuning
+- Twenty character-specific AnimationPlayer clips across idle, run, jump, slide and fall states
+- Style-dependent running cadence and pose offsets
+- Shared character appearance configuration for menu preview, local runner and network-replicated co-op runners
+- Original assets generated at runtime; no third-party character meshes or proprietary game assets
 
 ### Menus and progression
 - Main menu with an animated 3D character preview
@@ -98,7 +108,7 @@ The game creates its profile and settings file in the platform's Godot user-data
 - [x] 0.8.0 — Complete Visual Overhaul & Character Reconstruction (procedural 3D city menu, improved runner model, detailed train/building geometry and redesigned HUD)
 - [x] 0.9.0 — Advanced Character Animation & World Visuals (procedural Skeleton3D runner with blended poses and outfit variants, three station layouts, visible train interiors, animated passing trains and scalable rendering presets; manual gameplay validation pending)
 - [x] 0.9.1 — Full Character Models & Animation System (modular original runner meshes, Skeleton3D rig, AnimationPlayer state clips, four layered outfits and remote-runner outfit synchronization; further visual refinement continues in 0.10.0)
-- [ ] 0.10.0 — Complete Visual Overhaul (closer third-person camera framing, front-facing full-body menu preview, richer two-sided city facades, architectural trim and street signage; imported production assets and manual Windows/Android visual validation pending)
+- [ ] 0.10.0 — Character Asset Upgrade (four distinct procedural character silhouettes, individual hair and outfit geometry, per-character body proportions, noise-based fabric materials, 20 style-specific animation clips and remote co-op appearance parity; manual Godot validation and final visual review pending)
 
 ## Dedicated server
 
