@@ -3,8 +3,14 @@ extends Node3D
 const PlayerController = preload("res://scripts/player_controller.gd")
 const TrackGenerator = preload("res://scripts/track_generator.gd")
 const GameHud = preload("res://scripts/hud.gd")
-const RECORD_PATH := "user://subway_runners_records.cfg"
+const MenuUI = preload("res://scripts/menu_ui.gd")
+const SaveData = preload("res://scripts/save_data.gd")
+const MusicPlayer = preload("res://scripts/music_player.gd")
 
+var save_data: RefCounted
+var menu_ui: CanvasLayer
+var music_player: Node
+var gameplay_root: Node3D
 var player: CharacterBody3D
 var track: Node3D
 var hud: CanvasLayer
@@ -14,31 +20,57 @@ var coins := 0
 var best_distance := 0
 
 func _ready() -> void:
-	best_distance = _load_best_distance()
+	save_data = SaveData.new()
+	best_distance = save_data.get_best_distance()
 	_setup_environment()
-	track = TrackGenerator.new()
-	add_child(track)
-	player = PlayerController.new()
-	player.position = Vector3(0, 0.05, -2)
-	add_child(player)
-	player.coin_collected.connect(_on_coin_collected)
-	player.crashed.connect(_on_player_crashed)
-	player.powerup_changed.connect(_on_powerup_changed)
-	hud = GameHud.new()
-	add_child(hud)
-	hud.set_values(0, 0, best_distance)
-	hud.set_powerup("")
+	music_player = MusicPlayer.new()
+	add_child(music_player)
+	menu_ui = MenuUI.new()
+	add_child(menu_ui)
+	menu_ui.setup(save_data)
+	menu_ui.play_requested.connect(_start_run)
+	menu_ui.settings_changed.connect(_apply_settings)
+	_apply_settings(
+		bool(save_data.get_setting("music", true)),
+		bool(save_data.get_setting("sound", true)),
+		str(save_data.get_setting("quality", "balanced"))
+	)
+	menu_ui.show_menu()
 
 func _process(delta: float) -> void:
-	if game_over:
-		if Input.is_action_just_pressed("restart"):
-			get_tree().reload_current_scene()
+	if game_over or not is_instance_valid(player):
 		return
 	distance += player.forward_speed * delta
 	var speed_level := 13.0 + minf(distance / 180.0, 7.0)
 	player.set_base_speed(speed_level)
 	hud.set_values(int(distance), coins, best_distance)
 	track.update_ahead(player.global_position.z)
+
+func _start_run() -> void:
+	if is_instance_valid(gameplay_root):
+		gameplay_root.queue_free()
+	gameplay_root = Node3D.new()
+	gameplay_root.name = "Gameplay"
+	add_child(gameplay_root)
+	game_over = false
+	distance = 0.0
+	coins = 0
+	track = TrackGenerator.new()
+	gameplay_root.add_child(track)
+	player = PlayerController.new()
+	player.position = Vector3(0, 0.05, -2)
+	gameplay_root.add_child(player)
+	var skin_id := save_data.get_selected_skin()
+	var skin: Dictionary = SaveData.SKINS.get(skin_id, SaveData.SKINS["runner"])
+	player.apply_skin(skin["jacket"], skin["accent"])
+	player.coin_collected.connect(_on_coin_collected)
+	player.crashed.connect(_on_player_crashed)
+	player.powerup_changed.connect(_on_powerup_changed)
+	hud = GameHud.new()
+	gameplay_root.add_child(hud)
+	hud.set_values(0, 0, best_distance)
+	hud.set_powerup("")
+	menu_ui.hide_menu()
 
 func _setup_environment() -> void:
 	var world := WorldEnvironment.new()
@@ -68,26 +100,29 @@ func _on_powerup_changed(kind: String, seconds_left: float) -> void:
 		"magnet": "MAGNET",
 		"shield": "SHIELD",
 		"boost": "SPEED BOOST",
-		"shield_used": "SHIELD USED"
+		"shield_used": "SHIELD USED",
+		"": ""
 	}
 	hud.set_powerup(labels.get(kind, ""))
 
 func _on_player_crashed() -> void:
+	if game_over:
+		return
 	game_over = true
 	var final_distance := int(distance)
-	if final_distance > best_distance:
-		best_distance = final_distance
-		_save_best_distance(best_distance)
+	save_data.save_run(final_distance, coins)
+	best_distance = save_data.get_best_distance()
 	hud.set_values(final_distance, coins, best_distance)
 	hud.show_game_over(final_distance, best_distance)
+	menu_ui.show_results(final_distance, coins, best_distance, save_data.get_coins())
 
-func _load_best_distance() -> int:
-	var config := ConfigFile.new()
-	if config.load(RECORD_PATH) != OK:
-		return 0
-	return int(config.get_value("records", "best_distance", 0))
-
-func _save_best_distance(value: int) -> void:
-	var config := ConfigFile.new()
-	config.set_value("records", "best_distance", value)
-	config.save(RECORD_PATH)
+func _apply_settings(music_enabled: bool, sound_enabled: bool, quality: String) -> void:
+	if is_instance_valid(music_player):
+		music_player.set_enabled(music_enabled)
+	match quality:
+		"performance":
+			get_viewport().msaa_3d = Viewport.MSAA_DISABLED
+		"quality":
+			get_viewport().msaa_3d = Viewport.MSAA_4X
+		_:
+			get_viewport().msaa_3d = Viewport.MSAA_2X
