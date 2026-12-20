@@ -22,7 +22,8 @@ func _process(delta: float) -> void:
 
 func _build_train(rng: RandomNumberGenerator, side: float, variant: int) -> void:
 	var profile: Dictionary = TrainCatalog.get_passing_variant(variant)
-	var body := _material(profile["body_color"], 0.36, 0.28)
+	var body_color: Color = profile["body_color"]
+	var body := _material(body_color, 0.36, 0.28)
 	var dark := _material(Color(0.045, 0.065, 0.085), 0.42, 0.38)
 	var glass := _material(Color(0.08, 0.22, 0.30), 0.16, 0.48)
 	var interior := _material(Color(0.78, 0.55, 0.30), 0.82, 0.0)
