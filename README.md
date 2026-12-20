@@ -4,7 +4,7 @@ An original 3D endless runner built as an independent game project, with coopera
 
 ## Project status
 
-**Current version:** 0.10.0 — Character Asset Upgrade (development)  
+**Current version:** 0.12.0 — Advanced World Generation & Gameplay Systems (development)  
 **Engine:** Godot 4.3  
 **Language:** GDScript  
 **Planned platforms:** Windows, Android, iOS
@@ -31,7 +31,13 @@ This project is independent and does not contain Subway Surfers source code, cha
 - Train carriage windows with visible passenger seating and interior handrails
 - Filmic lighting, soft atmospheric fog, glow and directional shadows
 - Performance, balanced and quality presets that scale MSAA, glow and shadow rendering
-- Multiple train obstacle variants and randomized obstacle patterns
+- Multiple train obstacle variants selected through a dedicated train catalog
+- Seeded modular railway segments with per-segment metadata and deterministic local random streams
+- Obstacle catalog with jump-over barriers, crates, slide-under signal gates and train obstacles
+- Distance-based difficulty profiles controlling obstacle density, train frequency, coin trails and power-up placement
+- Seeded station, express-train and track-maintenance world events
+- A guaranteed open lane in generated obstacle patterns
+- Segment recycling that retains the existing bounded world window
 - Coin trails and collectible power-ups
 - Magnet, one-hit shield and temporary speed boost
 - Progressive difficulty and persistent distance record
@@ -156,3 +162,11 @@ The GitHub Actions workflow is manual-only (`workflow_dispatch`). Repository pus
 ## License
 
 Code is licensed under MIT. Any third-party assets added later will be documented separately with their respective licenses.
+
+
+### World generation 0.12.0 (development)
+- `scripts/world_segment.gd` owns per-segment identity, seed, event and difficulty metadata.
+- `DifficultyCurve`, `ObstacleCatalog`, `TrainCatalog` and `WorldEventCatalog` separate generation policy from scene construction.
+- Each segment uses a deterministic seed derived from the shared world seed and segment index, so clients can generate matching content even when they stream segments at different times.
+- Obstacle layouts preserve at least one unobstructed lane per obstacle row; coin trails use that lane.
+- Run `godot --headless --path . --script res://tests/world_generation_smoke.gd` to check catalog coverage, difficulty progression and repeatable segment signatures.
