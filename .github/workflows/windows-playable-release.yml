@@ -29,8 +29,12 @@ jobs:
       - name: Import project resources
         shell: pwsh
         run: |
-          godot --headless --editor --path . --quit 2>&1 | Tee-Object -FilePath godot-import.log
-          if ($LASTEXITCODE -ne 0) { throw "Godot import failed." }
+          $godot = Join-Path $env:USERPROFILE "godot/Godot_v4.3-stable_win64.exe"
+          if (!(Test-Path $godot)) { throw "Godot 4.3 executable was not found: $godot" }
+          & $godot --headless --editor --path . --quit *> godot-import.log
+          $exitCode = $LASTEXITCODE
+          Get-Content godot-import.log
+          if ($exitCode -ne 0) { throw "Godot import failed (exit $exitCode)." }
           if (Select-String -Path godot-import.log -Pattern 'SCRIPT ERROR|Parse Error|ERROR:') {
             throw "Godot reported import or script errors."
           }
@@ -39,8 +43,11 @@ jobs:
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force -Path "build/Windows" | Out-Null
-          godot --headless --path . --export-release "Windows Desktop" "build/Windows/SubwayRunners.exe" 2>&1 | Tee-Object -FilePath godot-export.log
-          if ($LASTEXITCODE -ne 0) { throw "Windows export failed." }
+          $godot = Join-Path $env:USERPROFILE "godot/Godot_v4.3-stable_win64.exe"
+          & $godot --headless --path . --export-release "Windows Desktop" "build/Windows/SubwayRunners.exe" *> godot-export.log
+          $exitCode = $LASTEXITCODE
+          Get-Content godot-export.log
+          if ($exitCode -ne 0) { throw "Windows export failed (exit $exitCode)." }
           if (!(Test-Path "build/Windows/SubwayRunners.exe")) { throw "Exported EXE is missing." }
           if (!(Test-Path "build/Windows/SubwayRunners.pck")) { throw "Exported PCK is missing." }
           $exe = Get-Item "build/Windows/SubwayRunners.exe"
