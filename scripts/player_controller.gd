@@ -9,10 +9,9 @@ const LANE_WIDTH := 2.4
 const GRAVITY := 24.0
 const JUMP_VELOCITY := 9.0
 const LANE_SMOOTHING := 13.0
-const MAGNET_RADIUS := 8.0
-const MAGNET_DURATION := 9.0
-const SHIELD_DURATION := 12.0
-const BOOST_DURATION := 5.0
+const RunnerInput = preload("res://scripts/gameplay/runner_input.gd")
+const CoinSystem = preload("res://scripts/gameplay/coin_system.gd")
+const PowerUpSystem = preload("res://scripts/gameplay/powerup_system.gd")
 
 var lane := 1
 var base_speed := 13.0
@@ -23,13 +22,9 @@ var alive := true
 var visual: Node3D
 var camera: Camera3D
 var body_shape: CollisionShape3D
-var touch_start := Vector2.ZERO
-var touch_active := false
-var magnet_time := 0.0
-var shield_time := 0.0
-var boost_time := 0.0
-var shield_charges := 0
-var displayed_powerup := ""
+var input_module: Node
+var coin_system: Node
+var powerup_system: Node
 var network_authoritative := false
 var network_jump_requested := false
 var network_slide_requested := false
@@ -39,64 +34,40 @@ func _ready() -> void:
 	add_to_group("players")
 	collision_layer = 1
 	collision_mask = 1
+	input_module = RunnerInput.new()
+	input_module.name = "RunnerInput"
+	add_child(input_module)
+	coin_system = CoinSystem.new()
+	coin_system.name = "CoinSystem"
+	add_child(coin_system)
+	coin_system.configure(self)
+	coin_system.coin_collected.connect(func(coin_id: String) -> void: coin_collected.emit(coin_id))
+	powerup_system = PowerUpSystem.new()
+	powerup_system.name = "PowerUpSystem"
+	add_child(powerup_system)
+	powerup_system.changed.connect(func(kind: String, seconds_left: float) -> void: powerup_changed.emit(kind, seconds_left))
 	_build_character()
 	_build_camera()
-
-func _unhandled_input(event: InputEvent) -> void:
-	if event is InputEventScreenTouch:
-		if event.pressed:
-			touch_start = event.position
-			touch_active = true
-		else:
-			if touch_active:
-				_handle_swipe(event.position - touch_start)
-			touch_active = false
-
-func _handle_swipe(delta: Vector2) -> void:
-	if network_authoritative:
-		if absf(delta.x) > absf(delta.y) and absf(delta.x) > 42.0:
-			lane = maxi(0, lane - 1) if delta.x < 0.0 else mini(2, lane + 1)
-		elif delta.y < -48.0:
-			network_jump_requested = true
-		elif delta.y > 48.0:
-			network_slide_requested = true
-		return
-	if absf(delta.x) > absf(delta.y) and absf(delta.x) > 42.0:
-		lane = maxi(0, lane - 1) if delta.x < 0.0 else mini(2, lane + 1)
-	elif delta.y < -48.0 and is_on_floor() and not sliding:
-		velocity.y = JUMP_VELOCITY
-		visual.set_mode("jump")
-	elif delta.y > 48.0 and is_on_floor() and not sliding:
-		_start_slide()
 
 func _physics_process(delta: float) -> void:
 	if not alive:
 		return
+	var commands: Dictionary = input_module.consume_commands()
+	var lane_delta := int(commands.get("lane_delta", 0))
+	if lane_delta != 0:
+		lane = clampi(lane + lane_delta, 0, 2)
 	if network_authoritative:
-		if Input.is_action_just_pressed("move_left"):
-			lane = maxi(0, lane - 1)
-		if Input.is_action_just_pressed("move_right"):
-			lane = mini(2, lane + 1)
-		if Input.is_action_just_pressed("jump") and not sliding:
+		if bool(commands.get("jump", false)) and not sliding:
 			network_jump_requested = true
-		if Input.is_action_just_pressed("slide") and not sliding:
+		if bool(commands.get("slide", false)) and not sliding:
 			network_slide_requested = true
 		_update_camera()
 		return
-	if Input.is_action_just_pressed("move_left"):
-		lane = maxi(0, lane - 1)
-	if Input.is_action_just_pressed("move_right"):
-		lane = mini(2, lane + 1)
 
-	magnet_time = maxf(0.0, magnet_time - delta)
-	shield_time = maxf(0.0, shield_time - delta)
-	if shield_time == 0.0:
-		shield_charges = 0
-	boost_time = maxf(0.0, boost_time - delta)
-	forward_speed = base_speed * (1.45 if boost_time > 0.0 else 1.0)
-	if magnet_time > 0.0:
-		_attract_nearby_coins(delta)
-	_update_powerup_signal()
+	powerup_system.tick(delta)
+	forward_speed = base_speed * (1.45 if powerup_system.is_boost_active() else 1.0)
+	if powerup_system.is_magnet_active():
+		coin_system.attract_nearby(delta)
 
 	if not is_on_floor():
 		velocity.y -= GRAVITY * delta
@@ -105,10 +76,10 @@ func _physics_process(delta: float) -> void:
 	velocity.z = -forward_speed
 	global_position.x = move_toward(global_position.x, float(lane - 1) * LANE_WIDTH, LANE_SMOOTHING * delta)
 
-	if Input.is_action_just_pressed("jump") and is_on_floor() and not sliding:
+	if bool(commands.get("jump", false)) and is_on_floor() and not sliding:
 		velocity.y = JUMP_VELOCITY
 		visual.set_mode("jump")
-	if Input.is_action_just_pressed("slide") and is_on_floor() and not sliding:
+	if bool(commands.get("slide", false)) and is_on_floor() and not sliding:
 		_start_slide()
 	if sliding:
 		slide_timer -= delta
@@ -121,10 +92,7 @@ func _physics_process(delta: float) -> void:
 	for index in get_slide_collision_count():
 		var collider := get_slide_collision(index).get_collider()
 		if collider and collider.is_in_group("hazards"):
-			if shield_charges > 0 or shield_time > 0.0:
-				shield_charges = 0
-				shield_time = 0.0
-				powerup_changed.emit("shield_used", 0.0)
+			if powerup_system.consume_shield():
 				if collider is Node:
 					collider.queue_free()
 				continue
@@ -168,16 +136,7 @@ func apply_authoritative_state(position: Vector3, authoritative_velocity: Vector
 	_update_camera()
 
 func try_collect_coin(coin: Area3D) -> void:
-	if not is_instance_valid(coin) or bool(coin.get("collected")):
-		return
-	var coin_id := str(coin.get("network_id"))
-	var managers := get_tree().get_nodes_in_group("network_manager")
-	if not managers.is_empty() and managers[0].room_active:
-		managers[0].request_coin_claim(coin_id)
-		return
-	coin.set("collected", true)
-	coin_collected.emit(coin_id)
-	coin.queue_free()
+	coin_system.try_collect(coin)
 
 func apply_skin(jacket_color: Color, accent_color: Color) -> void:
 	if is_instance_valid(visual):
@@ -191,42 +150,7 @@ func set_base_speed(value: float) -> void:
 	base_speed = clampf(value, 13.0, 25.0)
 
 func apply_powerup(kind: String) -> void:
-	match kind:
-		"magnet":
-			magnet_time = MAGNET_DURATION
-		"shield":
-			shield_time = SHIELD_DURATION
-			shield_charges = 1
-		"boost":
-			boost_time = BOOST_DURATION
-	powerup_changed.emit(kind, _powerup_seconds_left())
-
-func _powerup_seconds_left() -> float:
-	return maxf(magnet_time, maxf(shield_time, boost_time))
-
-func _update_powerup_signal() -> void:
-	var current := ""
-	var seconds_left := 0.0
-	if magnet_time > 0.0:
-		current = "magnet"
-		seconds_left = magnet_time
-	elif shield_time > 0.0:
-		current = "shield"
-		seconds_left = shield_time
-	elif boost_time > 0.0:
-		current = "boost"
-		seconds_left = boost_time
-	if current != displayed_powerup:
-		displayed_powerup = current
-		powerup_changed.emit(current, seconds_left)
-
-func _attract_nearby_coins(delta: float) -> void:
-	for coin in get_tree().get_nodes_in_group("coins"):
-		if not is_instance_valid(coin) or coin.get("collected"):
-			continue
-		var distance_to_coin := global_position.distance_to(coin.global_position)
-		if distance_to_coin <= MAGNET_RADIUS:
-			coin.global_position = coin.global_position.move_toward(global_position + Vector3(0, 1.0, 0), 16.0 * delta)
+	powerup_system.activate(kind)
 
 func _build_character() -> void:
 	body_shape = CollisionShape3D.new()
