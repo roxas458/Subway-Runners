@@ -21,6 +21,13 @@ func tick(delta: float) -> void:
 	boost_time = maxf(0.0, boost_time - delta)
 	_update_signal()
 
+func apply_authoritative_state(kind: String, seconds_left: float) -> void:
+	magnet_time = seconds_left if kind == "magnet" else 0.0
+	shield_time = seconds_left if kind == "shield" else 0.0
+	boost_time = seconds_left if kind == "boost" else 0.0
+	shield_charges = 1 if kind == "shield" and seconds_left > 0.0 else 0
+	_update_signal(true)
+
 func activate(kind: String) -> void:
 	match kind:
 		"magnet":
