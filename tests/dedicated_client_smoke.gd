@@ -17,11 +17,14 @@ func _run() -> void:
 			port = clampi(int(argument.trim_prefix("--port=")), 1024, 65535)
 		if argument.begins_with("--client-id="):
 			client_id = argument.trim_prefix("--client-id=")
+	var main := Node3D.new()
+	main.name = "Main"
+	root.add_child(main)
 	manager = NetworkManager.new()
-	root.add_child(manager)
+	main.add_child(manager)
 	var runner := PlayerController.new()
 	runner.network_authoritative = true
-	root.add_child(runner)
+	main.add_child(runner)
 	manager.set_local_skin("runner")
 	manager.authoritative_state_received.connect(_on_authoritative_state)
 	manager.connection_failed.connect(_on_connection_failed)
