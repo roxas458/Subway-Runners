@@ -5,6 +5,7 @@ const DifficultyCurve = preload("res://scripts/gameplay/difficulty_curve.gd")
 const ObstacleCatalog = preload("res://scripts/gameplay/obstacle_catalog.gd")
 const TrainCatalog = preload("res://scripts/gameplay/train_catalog.gd")
 const WorldEventCatalog = preload("res://scripts/gameplay/world_event_catalog.gd")
+const TrackLayoutCatalog = preload("res://scripts/gameplay/track_layout_catalog.gd")
 
 func _initialize() -> void:
 	call_deferred("_run")
@@ -29,6 +30,13 @@ func _run() -> void:
 	for obstacle_id in ObstacleCatalog.all_ids():
 		if ObstacleCatalog.get_definition(obstacle_id).is_empty():
 			_fail("Obstacle definition is missing: " + obstacle_id)
+			return
+	if TrackLayoutCatalog.all_ids().size() != 4:
+		_fail("Track layout catalog should expose four layouts.")
+		return
+	for layout_id in TrackLayoutCatalog.all_ids():
+		if TrackLayoutCatalog.get_definition(layout_id).is_empty():
+			_fail("Track layout definition is missing: " + layout_id)
 			return
 	for event_id in ["normal", "station", "express", "maintenance"]:
 		if WorldEventCatalog.get_definition(event_id).is_empty():
@@ -70,7 +78,7 @@ func _run() -> void:
 		return
 	var previous_safe_lane := -1
 	for segment in clients[0].segments:
-		if not segment.has_meta("segment_seed") or not segment.has_meta("world_event") or not segment.has_meta("safe_lane"):
+		if not segment.has_meta("segment_seed") or not segment.has_meta("world_event") or not segment.has_meta("safe_lane") or not segment.has_meta("layout_id"):
 			_fail("Generated segment is missing deterministic metadata.")
 			return
 		var safe_lane := int(segment.get_meta("safe_lane"))
