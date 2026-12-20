@@ -1,17 +1,19 @@
 extends Node
-## ENet room host/client and lightweight remote-runner replication.
-## Direct IP/LAN invitations only; this milestone does not provide NAT traversal or relay servers.
+## ENet room, deterministic world seed, shared coin claims and remote-runner replication.
 
 signal connection_status_changed(message: String)
 signal peer_count_changed(count: int)
-signal run_started
+signal lobby_state_changed(summary: String, all_ready: bool)
+signal run_started(world_seed: int)
 signal run_ended(host_distance: int)
+signal shared_coin_claimed(coin_id: String, collector_id: int)
 signal connection_failed(message: String)
 
 const RunnerVisual = preload("res://scripts/runner_visual.gd")
 const DEFAULT_PORT := 27015
 const MAX_REMOTE_PEERS := 3
-const STATE_SEND_INTERVAL := 1.0 / 15.0
+const STATE_SEND_INTERVAL := 1.0 / 20.0
+const INTERPOLATION_SPEED := 14.0
 
 var peer: ENetMultiplayerPeer
 var is_host := false
@@ -22,9 +24,15 @@ var remote_runners: Dictionary = {}
 var state_timer := 0.0
 var local_skin := "runner"
 var remote_root: Node3D
+var ready_states: Dictionary = {}
+var claimed_coins: Dictionary = {}
+var current_world_seed := 0
+var local_ready := false
+var crashed_peers: Dictionary = {}
 
 func _ready() -> void:
 	name = "NetworkManager"
+	add_to_group("network_manager")
 	remote_root = Node3D.new()
 	remote_root.name = "RemoteRunners"
 	add_child(remote_root)
@@ -47,6 +55,9 @@ func host_room(port: int = DEFAULT_PORT) -> Error:
 	is_host = true
 	room_active = true
 	local_peer_id = multiplayer.get_unique_id()
+	local_ready = true
+	ready_states = {local_peer_id: true}
+	_publish_lobby_state()
 	connection_status_changed.emit("Room hosted · %d/4 players" % 1)
 	peer_count_changed.emit(1)
 	return OK
@@ -67,6 +78,7 @@ func join_room(address: String, port: int = DEFAULT_PORT) -> Error:
 	multiplayer.multiplayer_peer = peer
 	is_host = false
 	room_active = false
+	local_ready = false
 	connection_status_changed.emit("Connecting to %s:%d…" % [clean_address, room_port])
 	return OK
 
@@ -78,10 +90,15 @@ func disconnect_room() -> void:
 	is_host = false
 	room_active = false
 	local_peer_id = 0
+	local_ready = false
+	ready_states.clear()
+	claimed_coins.clear()
+	crashed_peers.clear()
 	for child in remote_root.get_children():
 		child.queue_free()
 	remote_runners.clear()
 	peer_count_changed.emit(0)
+	lobby_state_changed.emit("Not connected", false)
 	connection_status_changed.emit("Not connected")
 
 func set_local_skin(skin_id: String) -> void:
@@ -96,8 +113,45 @@ func get_lan_address() -> String:
 			return address
 	return "127.0.0.1"
 
+func set_local_ready(value: bool) -> void:
+	local_ready = value
+	if not room_active:
+		return
+	if is_host:
+		ready_states[local_peer_id] = value
+		_publish_lobby_state()
+	else:
+		rpc_id(1, "server_set_ready", value)
+
+func can_start_run() -> bool:
+	if not room_active or not is_host:
+		return false
+	for peer_id in ready_states.keys():
+		if not bool(ready_states[peer_id]):
+			return false
+	return ready_states.size() == multiplayer.get_peers().size() + 1
+
+func _publish_lobby_state() -> void:
+	var ready_ids := PackedInt32Array()
+	for peer_id in ready_states.keys():
+		if bool(ready_states[peer_id]):
+			ready_ids.append(int(peer_id))
+	var total := multiplayer.get_peers().size() + 1 if is_host else maxi(1, ready_states.size())
+	var summary := "Lobby · %d/4 players · %d ready" % [total, ready_ids.size()]
+	lobby_state_changed.emit(summary, can_start_run())
+	if is_host:
+		rpc("client_lobby_state", ready_ids, total)
+
 func _process(delta: float) -> void:
-	if not room_active or remote_runners.is_empty():
+	for peer_id in remote_runners.keys():
+		var runner: Node3D = remote_runners[peer_id]
+		if not is_instance_valid(runner):
+			continue
+		if runner.has_meta("target_position"):
+			var factor := 1.0 - exp(-INTERPOLATION_SPEED * delta)
+			runner.global_position = runner.global_position.lerp(runner.get_meta("target_position"), factor)
+			runner.global_rotation.y = lerp_angle(runner.global_rotation.y, float(runner.get_meta("target_yaw", 0.0)), factor)
+	if not room_active:
 		return
 	state_timer += delta
 	if state_timer < STATE_SEND_INTERVAL:
@@ -113,30 +167,55 @@ func _process(delta: float) -> void:
 	else:
 		rpc_id(1, "server_receive_state", position, yaw)
 
-func start_shared_run() -> void:
-	if is_host and room_active:
-		rpc("client_start_run")
+func start_shared_run(world_seed: int) -> void:
+	if not is_host or not can_start_run():
+		return
+	current_world_seed = world_seed
+	claimed_coins.clear()
+	crashed_peers.clear()
+	rpc("client_start_run", world_seed)
 
 func finish_shared_run(distance: int) -> void:
 	if is_host and room_active:
 		rpc("client_end_run", distance)
 
+func request_coin_claim(coin_id: String) -> void:
+	if not room_active or coin_id.is_empty():
+		return
+	if is_host:
+		_accept_coin_claim(local_peer_id, coin_id)
+	else:
+		rpc_id(1, "server_request_coin_claim", coin_id)
+
+func report_local_crash() -> void:
+	if not room_active:
+		return
+	if is_host:
+		_broadcast_player_crashed(local_peer_id)
+	else:
+		rpc_id(1, "server_report_crash")
+
 func _on_peer_connected(id: int) -> void:
 	if not is_host:
 		return
+	ready_states[id] = false
 	client_spawn_remote(id, "runner")
 	rpc_id(id, "client_spawn_remote", 1, local_skin)
 	for existing_id in remote_runners.keys():
 		rpc_id(id, "client_spawn_remote", int(existing_id), str(remote_runners[existing_id].get_meta("skin_id", "runner")))
 	rpc("client_spawn_remote", id, "runner")
 	peer_count_changed.emit(multiplayer.get_peers().size() + 1)
+	_publish_lobby_state()
 	connection_status_changed.emit("Player connected · %d/4" % (multiplayer.get_peers().size() + 1))
 
 func _on_peer_disconnected(id: int) -> void:
 	if is_host:
 		_remove_remote_runner(id)
+		ready_states.erase(id)
+		crashed_peers.erase(id)
 		rpc("client_remove_remote", id)
 		peer_count_changed.emit(multiplayer.get_peers().size() + 1)
+		_publish_lobby_state()
 		connection_status_changed.emit("Player left · %d/4" % (multiplayer.get_peers().size() + 1))
 	else:
 		_remove_remote_runner(id)
@@ -160,15 +239,34 @@ func server_register_player(skin_id: String) -> void:
 	if not multiplayer.is_server():
 		return
 	var sender_id := multiplayer.get_remote_sender_id()
-	if sender_id <= 1 or multiplayer.get_peers().size() > MAX_REMOTE_PEERS:
+	if sender_id <= 1 or not multiplayer.get_peers().has(sender_id) or ready_states.has(sender_id):
 		return
+	ready_states[sender_id] = false
 	rpc_id(sender_id, "client_spawn_remote", 1, local_skin)
 	for existing_id in remote_runners.keys():
 		rpc_id(sender_id, "client_spawn_remote", int(existing_id), str(remote_runners[existing_id].get_meta("skin_id", "runner")))
 	client_spawn_remote(sender_id, skin_id)
 	rpc("client_spawn_remote", sender_id, skin_id)
 	peer_count_changed.emit(multiplayer.get_peers().size() + 1)
+	_publish_lobby_state()
 	connection_status_changed.emit("Room active · %d/4 players" % (multiplayer.get_peers().size() + 1))
+
+@rpc("any_peer", "call_remote", "reliable")
+func server_set_ready(value: bool) -> void:
+	if not multiplayer.is_server():
+		return
+	var sender_id := multiplayer.get_remote_sender_id()
+	if not ready_states.has(sender_id):
+		return
+	ready_states[sender_id] = value
+	_publish_lobby_state()
+
+@rpc("authority", "call_remote", "reliable")
+func client_lobby_state(ready_ids: PackedInt32Array, total_players: int) -> void:
+	var ready_count := ready_ids.size()
+	var summary := "Lobby · %d/4 players · %d ready" % [total_players, ready_count]
+	var can_start := ready_count == total_players
+	lobby_state_changed.emit(summary, can_start)
 
 @rpc("any_peer", "call_remote", "unreliable")
 func server_receive_state(position: Vector3, yaw: float) -> void:
@@ -178,6 +276,70 @@ func server_receive_state(position: Vector3, yaw: float) -> void:
 	if sender_id <= 1 or not multiplayer.get_peers().has(sender_id):
 		return
 	rpc("client_update_remote", sender_id, position, yaw)
+
+@rpc("any_peer", "call_remote", "reliable")
+func server_request_coin_claim(coin_id: String) -> void:
+	if not multiplayer.is_server():
+		return
+	var sender_id := multiplayer.get_remote_sender_id()
+	if not multiplayer.get_peers().has(sender_id):
+		return
+	_accept_coin_claim(sender_id, coin_id)
+
+func _accept_coin_claim(collector_id: int, coin_id: String) -> void:
+	if claimed_coins.has(coin_id):
+		return
+	var found_coin := false
+	for coin in get_tree().get_nodes_in_group("coins"):
+		if is_instance_valid(coin) and str(coin.get("network_id")) == coin_id:
+			found_coin = true
+			break
+	if not found_coin:
+		return
+	claimed_coins[coin_id] = collector_id
+	rpc("client_coin_claimed", coin_id, collector_id)
+	_apply_coin_claim(coin_id, collector_id)
+
+func _apply_coin_claim(coin_id: String, collector_id: int) -> void:
+	for coin in get_tree().get_nodes_in_group("coins"):
+		if is_instance_valid(coin) and str(coin.get("network_id")) == coin_id:
+			coin.queue_free()
+	shared_coin_claimed.emit(coin_id, collector_id)
+
+@rpc("authority", "call_remote", "reliable")
+func client_coin_claimed(coin_id: String, collector_id: int) -> void:
+	_apply_coin_claim(coin_id, collector_id)
+
+@rpc("any_peer", "call_remote", "reliable")
+func server_report_crash() -> void:
+	if not multiplayer.is_server():
+		return
+	var sender_id := multiplayer.get_remote_sender_id()
+	if multiplayer.get_peers().has(sender_id):
+		_broadcast_player_crashed(sender_id)
+
+func _broadcast_player_crashed(peer_id: int) -> void:
+	if crashed_peers.has(peer_id):
+		return
+	crashed_peers[peer_id] = true
+	rpc("client_player_crashed", peer_id)
+	_apply_player_crashed(peer_id)
+
+func _apply_player_crashed(peer_id: int) -> void:
+	var runner: Node3D = remote_runners.get(peer_id)
+	if not is_instance_valid(runner):
+		return
+	runner.set_meta("alive", false)
+	var visual := runner.get_child(0) as Node3D
+	if is_instance_valid(visual):
+		visual.visible = false
+	var tag := runner.get_node_or_null("NameTag") as Label3D
+	if is_instance_valid(tag):
+		tag.text = "RUNNER %d · OUT" % peer_id
+
+@rpc("authority", "call_remote", "reliable")
+func client_player_crashed(peer_id: int) -> void:
+	_apply_player_crashed(peer_id)
 
 @rpc("authority", "call_remote", "reliable")
 func client_spawn_remote(peer_id: int, skin_id: String) -> void:
@@ -202,6 +364,7 @@ func client_spawn_remote(peer_id: int, skin_id: String) -> void:
 	var colors: Array = skin_colors.get(skin_id, skin_colors["runner"])
 	visual.apply_skin(colors[0], colors[1])
 	var name_tag := Label3D.new()
+	name_tag.name = "NameTag"
 	name_tag.text = "RUNNER %d" % peer_id
 	name_tag.position = Vector3(0, 2.15, 0)
 	name_tag.billboard = BaseMaterial3D.BILLBOARD_ENABLED
@@ -211,14 +374,17 @@ func client_spawn_remote(peer_id: int, skin_id: String) -> void:
 	remote_root.add_child(runner)
 	remote_runners[peer_id] = runner
 	runner.set_meta("skin_id", skin_id)
+	runner.set_meta("target_position", Vector3.ZERO)
+	runner.set_meta("target_yaw", 0.0)
+	runner.set_meta("alive", true)
 
 @rpc("authority", "call_remote", "unreliable")
 func client_update_remote(peer_id: int, position: Vector3, yaw: float) -> void:
 	var runner: Node3D = remote_runners.get(peer_id)
 	if not is_instance_valid(runner):
 		return
-	runner.global_position = runner.global_position.lerp(position, 0.55)
-	runner.global_rotation.y = lerp_angle(runner.global_rotation.y, yaw, 0.55)
+	runner.set_meta("target_position", position)
+	runner.set_meta("target_yaw", yaw)
 
 @rpc("authority", "call_remote", "reliable")
 func client_remove_remote(peer_id: int) -> void:
@@ -231,8 +397,11 @@ func _remove_remote_runner(peer_id: int) -> void:
 	remote_runners.erase(peer_id)
 
 @rpc("authority", "call_remote", "reliable")
-func client_start_run() -> void:
-	run_started.emit()
+func client_start_run(world_seed: int) -> void:
+	current_world_seed = world_seed
+	claimed_coins.clear()
+	crashed_peers.clear()
+	run_started.emit(world_seed)
 
 @rpc("authority", "call_remote", "reliable")
 func client_end_run(host_distance: int) -> void:
