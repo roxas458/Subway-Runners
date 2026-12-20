@@ -34,7 +34,6 @@ func _process(delta: float) -> void:
 func _on_body_entered(body: Node3D) -> void:
 	if collected or not body.is_in_group("players"):
 		return
-	collected = true
 	if body.has_method("try_collect_coin"):
 		body.try_collect_coin(self)
 	else:
