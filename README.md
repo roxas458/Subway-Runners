@@ -4,7 +4,7 @@ An original 3D endless runner built as an independent game project, with coopera
 
 ## Project status
 
-**Current version:** 0.6.0 — Cooperative Gameplay & Network Synchronization  
+**Current version:** 0.7.0 — Advanced Multiplayer & Online Infrastructure (development)  
 **Engine:** Godot 4.3  
 **Language:** GDScript  
 **Planned platforms:** Windows, Android, iOS
@@ -40,6 +40,12 @@ This project is independent and does not contain Subway Surfers source code, cha
 - Remote-runner position and rotation replication with frame-rate-independent interpolation
 - Player crash notifications reflected in remote lobby/run visuals
 - Host-broadcast run start and end events
+- Shared magnet, shield and boost pickup claims; only the winning collector receives the effect
+- Per-player distance and coin result replication with a co-op results panel
+- Movement snapshot validation and bounded interpolation
+- Limited automatic reconnect attempts after an interrupted client connection
+- Headless dedicated ENet match-server scene
+- HTTP room directory with six-character room codes and expiring room leases
 - Peer disconnect cleanup and lobby roster refresh
 
 ## Run locally
@@ -70,11 +76,33 @@ The game creates its profile and settings file in the platform's Godot user-data
 - [x] 0.4.0 — Main Menu, Character Customization & Progression
 - [x] 0.5.0 — Multiplayer Networking Foundation
 - [x] 0.6.0 — Cooperative Gameplay & Network Synchronization (initial implementation; device testing pending)
-- [ ] 0.7.0 — Dedicated Match Service, Reconnection & Full Session Validation
+- [x] 0.7.0 — Advanced Multiplayer & Online Infrastructure (implementation; online deployment and multi-device validation pending)
+
+## Dedicated server
+
+The dedicated server uses the same multiplayer node path as the game client and can be launched without the graphical menu:
+
+    godot --headless --path . res://scenes/dedicated_server.tscn -- --port=27015
+
+The server accepts up to four game clients. It coordinates player registration, lobby readiness, shared world seeds, movement snapshots, unique coin and power-up claims, crash state, and run results.
+
+For a public server, expose the configured UDP port and set these environment variables:
+
+- ONLINE_DIRECTORY_URL — deployed HTTPS URL of the room directory.
+- PUBLIC_HOST — public DNS name or IP address clients can reach.
+- SERVER_KEY — secret key configured on the room directory service.
+
+## Online room codes
+
+The dependency-free matchmaking directory is in online-service/. It creates six-character codes, resolves them to a dedicated server's public host and UDP port, and expires stale rooms unless the server renews its lease.
+
+Deploy the directory using the repository's render.yaml, then set the game project's application/config/online_directory_url setting to the deployed HTTPS URL. Dedicated servers register themselves when ONLINE_DIRECTORY_URL, PUBLIC_HOST, and SERVER_KEY are present. Players can enter the six-character code in the CO-OP join field.
+
+The directory is a rendezvous service only; it does not relay UDP game traffic. The dedicated game server still needs a reachable public UDP endpoint. The included directory uses an in-memory registry and is intended as a first online deployment, not a horizontally scaled production service.
 
 ## Validation
 
-GitHub Actions has passed Godot 4.3 headless project import and main-scene startup checks for the current source revision. Device-specific visual and touch testing is still outstanding.
+GitHub Actions checks Godot 4.3 project import, main-scene startup, dedicated-server startup, and the matchmaking service's Node.js syntax. These checks do not prove internet connectivity or replace four-device multiplayer testing. Device-specific visual, touch, reconnect, high-latency, and public-network testing remain outstanding.
 
 ## License
 
