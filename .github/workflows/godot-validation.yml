@@ -38,7 +38,7 @@ jobs:
         shell: bash
         run: |
           set -o pipefail
-          godot --headless --path . res://scenes/dedicated_server.tscn -- --port=27123 --quit-after=3 2>&1 | tee dedicated-server.log
+          godot --headless --path . --quit-after 3 res://scenes/dedicated_server.tscn -- --port=27123 2>&1 | tee dedicated-server.log
           if grep -E "SCRIPT ERROR|Parse Error|ERROR:" dedicated-server.log; then
             echo "Dedicated server reported startup errors."
             exit 1
