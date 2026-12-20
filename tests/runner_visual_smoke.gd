@@ -24,20 +24,45 @@ func _run() -> void:
 		if not animation_player.has_animation(animation_name):
 			_fail("Missing character animation: " + animation_name)
 			return
+	var style_mesh_counts := {}
 	for skin_id in ["runner", "neon", "sunset", "forest"]:
 		visual.apply_character_style(skin_id)
 		visual.apply_skin(Color(0.2, 0.4, 0.7), Color(1.0, 0.7, 0.2))
 		await process_frame
+		var active_accessory := visual.get_node_or_null("MotionRoot/RunnerSkeleton/Head_" + skin_id + "_accessory")
+		var active_outfit := visual.get_node_or_null("MotionRoot/RunnerSkeleton/Spine_" + skin_id + "_outfit")
+		if not is_instance_valid(active_accessory) or not active_accessory.visible:
+			_fail("Character-specific head accessory is missing or hidden: " + skin_id)
+			return
+		if not is_instance_valid(active_outfit) or not active_outfit.visible:
+			_fail("Character-specific outfit is missing or hidden: " + skin_id)
+			return
+		var mesh_count := 0
+		for node in active_accessory.find_children("*", "MeshInstance3D", true, false):
+			mesh_count += 1
+		for node in active_outfit.find_children("*", "MeshInstance3D", true, false):
+			mesh_count += 1
+		style_mesh_counts[skin_id] = mesh_count
+		if mesh_count < 3:
+			_fail("Character identity has too few unique visual parts: " + skin_id)
+			return
 		for mode in ["idle", "run", "jump", "slide", "fall"]:
+			var expected_clip := skin_id + "_" + mode
+			if not animation_player.has_animation(expected_clip):
+				_fail("Missing character-specific animation clip: " + expected_clip)
+				return
 			visual.set_mode(mode)
 			await process_frame
-			if animation_player.current_animation != skin_id + "_" + mode:
-				_fail("Character-specific AnimationPlayer clip did not switch: " + skin_id + "_" + mode)
+			if animation_player.current_animation != expected_clip:
+				_fail("AnimationPlayer did not switch to state: " + expected_clip)
 				return
+	if style_mesh_counts["runner"] == style_mesh_counts["neon"] or style_mesh_counts["neon"] == style_mesh_counts["sunset"]:
+		_fail("Character accessory geometry is not sufficiently differentiated.")
+		return
 	var bone_count := skeleton.get_bone_count()
 	visual.queue_free()
 	await process_frame
-	print("RUNNER_VISUAL_SMOKE_OK bones=%d style_animations=20 outfits=4" % bone_count)
+	print("RUNNER_VISUAL_SMOKE_OK bones=%d style_animations=20 outfits=4 unique_meshes=%s" % [bone_count, str(style_mesh_counts)])
 	quit(0)
 
 func _fail(message: String) -> void:
