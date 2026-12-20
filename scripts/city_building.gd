@@ -1,40 +1,52 @@
 extends Node3D
-## Procedural city building. Repeated window geometry is batched in a MultiMesh.
+## Procedural city architecture with layered facades, rooflines and batched windows.
 
 func configure(width: float, height: float, depth: float, tint: Color, seed_value: int) -> void:
+	var wall := StandardMaterial3D.new()
+	wall.albedo_color = tint
+	wall.roughness = 0.88
+	var trim := StandardMaterial3D.new()
+	trim.albedo_color = tint.darkened(0.28)
+	trim.roughness = 0.72
+	var glass := StandardMaterial3D.new()
+	glass.albedo_color = Color(0.12, 0.24, 0.34)
+	glass.metallic = 0.18
+	glass.roughness = 0.25
 	var body := MeshInstance3D.new()
 	var box := BoxMesh.new()
 	box.size = Vector3(width, height, depth)
 	body.mesh = box
 	body.position.y = height * 0.5
-	var wall := StandardMaterial3D.new()
-	wall.albedo_color = tint
-	wall.roughness = 0.9
 	body.material_override = wall
 	add_child(body)
+
+	_add_box(Vector3(width + 0.32, 0.38, depth + 0.32), Vector3(0, 0.19, 0), trim)
+	_add_box(Vector3(width + 0.38, 0.30, depth + 0.38), Vector3(0, height - 0.15, 0), trim)
+	_add_box(Vector3(width + 0.18, 0.16, depth + 0.18), Vector3(0, height * 0.72, 0), trim)
+
+	for side in [-1.0, 1.0]:
+		_add_box(Vector3(0.14, height, 0.16), Vector3(side * (width * 0.5 - 0.10), height * 0.5, -depth * 0.5 - 0.08), trim)
+
 	_add_batched_windows(width, height, depth, seed_value)
+	_add_rooftop_detail(width, height, depth, seed_value)
 
 func _add_batched_windows(width: float, height: float, depth: float, seed_value: int) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed_value
 	var transforms: Array[Transform3D] = []
 	var rows := maxi(1, int(height / 2.8))
-	var columns := maxi(1, int(width / 1.65))
+	var columns := maxi(1, int(width / 1.55))
 	for row in range(rows):
 		for column in range(columns):
-			if rng.randf() < 0.18:
+			if rng.randf() < 0.14:
 				continue
-			var at := Vector3(
-				-width * 0.5 + 0.8 + column * 1.5,
-				1.1 + row * 2.2,
-				depth * 0.5 + 0.04
-			)
-			transforms.append(Transform3D(Basis(), at))
-
-	if transforms.is_empty():
-		return
+			var x := -width * 0.5 + 0.82 + column * 1.42
+			var y := 1.05 + row * 2.2
+			transforms.append(Transform3D(Basis(), Vector3(x, y, depth * 0.5 + 0.045)))
+			if row % 3 == 1 and column % 2 == 0:
+				_add_box(Vector3(0.76, 0.08, 0.28), Vector3(x, y - 0.48, depth * 0.5 + 0.15), _trim_material())
 	var window_mesh := BoxMesh.new()
-	window_mesh.size = Vector3(0.48, 0.72, 0.06)
+	window_mesh.size = Vector3(0.56, 0.82, 0.06)
 	var multimesh := MultiMesh.new()
 	multimesh.transform_format = MultiMesh.TRANSFORM_3D
 	multimesh.mesh = window_mesh
@@ -44,8 +56,41 @@ func _add_batched_windows(width: float, height: float, depth: float, seed_value:
 	var windows := MultiMeshInstance3D.new()
 	windows.multimesh = multimesh
 	var window_material := StandardMaterial3D.new()
-	window_material.albedo_color = Color(0.95, 0.72, 0.30)
+	window_material.albedo_color = Color(0.38, 0.67, 0.82)
+	window_material.metallic = 0.12
+	window_material.roughness = 0.24
 	window_material.emission_enabled = true
-	window_material.emission = Color(0.35, 0.20, 0.05)
+	window_material.emission = Color(0.045, 0.09, 0.12)
 	windows.material_override = window_material
 	add_child(windows)
+
+func _add_rooftop_detail(width: float, height: float, depth: float, seed_value: int) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed_value + 991
+	var unit := MeshInstance3D.new()
+	var cylinder := CylinderMesh.new()
+	cylinder.top_radius = 0.42
+	cylinder.bottom_radius = 0.48
+	cylinder.height = 1.1
+	unit.mesh = cylinder
+	unit.position = Vector3(rng.randf_range(-width * 0.22, width * 0.22), height + 0.55, rng.randf_range(-depth * 0.2, depth * 0.2))
+	unit.material_override = _trim_material()
+	add_child(unit)
+	for x in [-0.38, 0.38]:
+		_add_box(Vector3(0.12, 0.65, 0.12), Vector3(unit.position.x + x, height + 0.85, unit.position.z), _trim_material())
+
+func _add_box(size: Vector3, at: Vector3, material: Material) -> void:
+	var mesh := BoxMesh.new()
+	mesh.size = size
+	var part := MeshInstance3D.new()
+	part.mesh = mesh
+	part.position = at
+	part.material_override = material
+	add_child(part)
+
+func _trim_material() -> StandardMaterial3D:
+	var material := StandardMaterial3D.new()
+	material.albedo_color = Color(0.17, 0.22, 0.29)
+	material.metallic = 0.12
+	material.roughness = 0.72
+	return material
