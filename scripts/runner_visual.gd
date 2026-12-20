@@ -6,6 +6,8 @@ var motion_root: Node3D
 var animation_player: AnimationPlayer
 var run_time := 0.0
 var mode := "run"
+var style_id := "runner"
+var style_phase_offsets := {"runner": 0.0, "neon": 0.32, "sunset": -0.24, "forest": 0.16}
 var jacket_material: StandardMaterial3D
 var accent_material: StandardMaterial3D
 var dark_material: StandardMaterial3D
@@ -25,11 +27,13 @@ func _process(delta: float) -> void:
 	run_time += delta
 	if not is_instance_valid(skeleton):
 		return
-	var phase := run_time * 11.5
-	var swing := sin(phase) * 0.62
+	var style_speed := {"runner": 11.5, "neon": 12.2, "sunset": 10.8, "forest": 11.1}.get(style_id, 11.5)
+	var phase := run_time * style_speed + float(style_phase_offsets.get(style_id, 0.0))
+	var swing := sin(phase) * (0.62 if style_id != "forest" else 0.54)
 	target_bone_rotations.clear()
-	if is_instance_valid(animation_player) and animation_player.current_animation != mode:
-		animation_player.play(mode)
+	var animation_clip := _animation_clip_name()
+	if is_instance_valid(animation_player) and animation_player.current_animation != animation_clip:
+		animation_player.play(animation_clip)
 	match mode:
 		"idle":
 			_pose("head", Vector3(sin(run_time * 1.2) * 0.025, sin(run_time * 0.7) * 0.035, 0))
@@ -85,30 +89,39 @@ func set_mode(next_mode: String) -> void:
 		return
 	mode = next_mode
 
+func _animation_clip_name() -> String:
+	var variant_clip := style_id + "_" + mode
+	if is_instance_valid(animation_player) and animation_player.has_animation(variant_clip):
+		return variant_clip
+	return mode
+
 func apply_skin(jacket_color: Color, accent_color: Color) -> void:
 	if is_instance_valid(jacket_material):
 		jacket_material.albedo_color = jacket_color
 	if is_instance_valid(accent_material):
 		accent_material.albedo_color = accent_color
 
-func apply_character_style(style_id: String) -> void:
+func apply_character_style(next_style_id: String) -> void:
+	style_id = next_style_id if ["runner", "neon", "sunset", "forest"].has(next_style_id) else "runner"
 	for accessory_id in style_accessories:
 		style_accessories[accessory_id].visible = accessory_id == style_id
 	for outfit_id in outfit_accessories:
 		outfit_accessories[outfit_id].visible = outfit_id == style_id
 	match style_id:
 		"neon":
-			_set_material_color(jacket_material, Color(0.42, 0.12, 0.78))
+			_set_material_color(jacket_material, Color(0.34, 0.08, 0.66))
 			_set_material_color(accent_material, Color(0.10, 0.95, 1.0))
 		"sunset":
-			_set_material_color(jacket_material, Color(0.92, 0.24, 0.10))
+			_set_material_color(jacket_material, Color(0.78, 0.22, 0.10))
 			_set_material_color(accent_material, Color(1.0, 0.78, 0.18))
 		"forest":
-			_set_material_color(jacket_material, Color(0.08, 0.40, 0.22))
-			_set_material_color(accent_material, Color(0.72, 1.0, 0.36))
+			_set_material_color(jacket_material, Color(0.12, 0.30, 0.20))
+			_set_material_color(accent_material, Color(0.72, 0.88, 0.38))
 		_:
-			_set_material_color(jacket_material, Color(0.06, 0.55, 0.82))
+			_set_material_color(jacket_material, Color(0.06, 0.42, 0.66))
 			_set_material_color(accent_material, Color(1.0, 0.72, 0.12))
+	if is_instance_valid(animation_player):
+		animation_player.play(_animation_clip_name())
 
 func _set_material_color(material: StandardMaterial3D, color: Color) -> void:
 	if is_instance_valid(material):
@@ -123,10 +136,10 @@ func _build_model() -> void:
 	add_child(animation_player)
 	_create_animation_library()
 
-	jacket_material = _material(Color(0.06, 0.55, 0.82), 0.72)
+	jacket_material = _fabric_material(Color(0.06, 0.55, 0.82), 0.72, 401)
 	dark_material = _material(Color(0.075, 0.09, 0.14), 0.82)
 	skin_material = _material(Color(0.78, 0.54, 0.38), 0.9)
-	shoe_material = _material(Color(0.94, 0.95, 0.98), 0.48)
+	shoe_material = _fabric_material(Color(0.94, 0.95, 0.98), 0.48, 402)
 	accent_material = _material(Color(1.0, 0.72, 0.12), 0.55)
 	var trim_material := _material(Color(0.92, 0.94, 0.96), 0.58)
 
@@ -206,6 +219,7 @@ func _build_model() -> void:
 	_attach_box("spine", Vector3(0, -0.38, -0.015), Vector3(0.52, 0.075, 0.32), accent_material)
 	_attach_box("spine", Vector3(-0.095, 0.12, -0.226), Vector3(0.018, 0.16, 0.018), trim_material)
 	_attach_box("spine", Vector3(0.095, 0.12, -0.226), Vector3(0.018, 0.16, 0.018), trim_material)
+	_build_character_variants()
 
 	_attach_capsule("left_upper_arm", Vector3(0, -0.21, 0), 0.115, 0.48, jacket_material)
 	_attach_capsule("left_forearm", Vector3(0, -0.20, 0), 0.095, 0.43, jacket_material)
@@ -254,6 +268,83 @@ func _build_model() -> void:
 	motion_root.add_child(dust_particles)
 	animation_player.play("run")
 
+
+func _build_character_variants() -> void:
+	var runner_hair := style_accessories["runner"]
+	_add_accessory_sphere(runner_hair, Vector3(0, 0.30, 0.03), Vector3(0.29, 0.15, 0.27), _material(Color(0.10, 0.075, 0.06), 0.92))
+	_add_accessory_box(runner_hair, Vector3(0, 0.22, -0.22), Vector3(0.40, 0.10, 0.16), _material(Color(0.10, 0.075, 0.06), 0.9))
+
+	var neon_hair := style_accessories["neon"]
+	var neon_hair_material := _material(Color(0.10, 0.12, 0.20), 0.68)
+	_add_accessory_sphere(neon_hair, Vector3(0, 0.30, 0.02), Vector3(0.30, 0.19, 0.29), neon_hair_material)
+	for spike_index in range(5):
+		var spike := MeshInstance3D.new()
+		var spike_mesh := PrismMesh.new()
+		spike_mesh.size = Vector3(0.13, 0.34, 0.14)
+		spike.mesh = spike_mesh
+		spike.position = Vector3(-0.19 + float(spike_index) * 0.095, 0.43 + (0.04 if spike_index % 2 == 0 else 0.0), 0.015)
+		spike.rotation_degrees.z = -12.0 + float(spike_index) * 5.0
+		spike.material_override = _material(Color(0.10, 0.90, 1.0) if spike_index % 2 == 0 else Color(0.50, 0.18, 0.90), 0.5)
+		neon_hair.add_child(spike)
+
+	var sunset_hair := style_accessories["sunset"]
+	_add_accessory_sphere(sunset_hair, Vector3(0, 0.29, 0.03), Vector3(0.29, 0.16, 0.28), _material(Color(0.28, 0.10, 0.055), 0.9))
+	_add_accessory_box(sunset_hair, Vector3(0, 0.22, -0.29), Vector3(0.48, 0.07, 0.30), _material(Color(0.92, 0.25, 0.10), 0.7))
+	_add_accessory_sphere(sunset_hair, Vector3(0.22, 0.02, 0.08), Vector3(0.12, 0.28, 0.12), _material(Color(0.34, 0.12, 0.06), 0.9))
+
+	var forest_hair := style_accessories["forest"]
+	_add_accessory_sphere(forest_hair, Vector3(0, 0.25, 0.12), Vector3(0.37, 0.37, 0.34), _material(Color(0.13, 0.25, 0.18), 0.96))
+	_add_accessory_box(forest_hair, Vector3(0, 0.15, -0.26), Vector3(0.58, 0.16, 0.16), _material(Color(0.20, 0.38, 0.23), 0.92))
+	_add_accessory_box(forest_hair, Vector3(0, 0.04, 0.26), Vector3(0.42, 0.28, 0.10), _material(Color(0.11, 0.20, 0.15), 0.98))
+
+	var neon_outfit := outfit_accessories["neon"]
+	var neon_fabric := _fabric_material(Color(0.16, 0.055, 0.28), 0.82, 410)
+	_add_accessory_box(neon_outfit, Vector3(0, 0.10, -0.245), Vector3(0.56, 0.46, 0.075), neon_fabric)
+	_add_accessory_box(neon_outfit, Vector3(-0.31, 0.26, -0.02), Vector3(0.12, 0.34, 0.28), _material(Color(0.08, 0.82, 0.96), 0.48))
+	_add_accessory_box(neon_outfit, Vector3(0.31, 0.26, -0.02), Vector3(0.12, 0.34, 0.28), _material(Color(0.08, 0.82, 0.96), 0.48))
+	_add_accessory_box(neon_outfit, Vector3(0, -0.22, -0.27), Vector3(0.50, 0.07, 0.07), _material(Color(0.10, 0.90, 1.0), 0.5))
+
+	var sunset_outfit := outfit_accessories["sunset"]
+	_add_accessory_box(sunset_outfit, Vector3(0, 0.08, -0.255), Vector3(0.56, 0.52, 0.065), _fabric_material(Color(0.82, 0.24, 0.10), 0.88, 420))
+	_add_accessory_box(sunset_outfit, Vector3(-0.30, 0.10, -0.19), Vector3(0.09, 0.46, 0.08), _material(Color(0.96, 0.78, 0.42), 0.82))
+	_add_accessory_box(sunset_outfit, Vector3(0.30, 0.10, -0.19), Vector3(0.09, 0.46, 0.08), _material(Color(0.96, 0.78, 0.42), 0.82))
+	_add_accessory_box(sunset_outfit, Vector3(0, -0.29, -0.27), Vector3(0.58, 0.10, 0.08), _material(Color(0.24, 0.12, 0.08), 0.86))
+
+	var forest_outfit := outfit_accessories["forest"]
+	_add_accessory_box(forest_outfit, Vector3(0, 0.04, 0.28), Vector3(0.48, 0.56, 0.20), _fabric_material(Color(0.10, 0.24, 0.16), 0.98, 430))
+	_add_accessory_box(forest_outfit, Vector3(-0.25, 0.08, -0.25), Vector3(0.13, 0.48, 0.07), _material(Color(0.48, 0.55, 0.30), 0.94))
+	_add_accessory_box(forest_outfit, Vector3(0.25, 0.08, -0.25), Vector3(0.13, 0.48, 0.07), _material(Color(0.48, 0.55, 0.30), 0.94))
+	_add_accessory_box(forest_outfit, Vector3(0, 0.32, 0.38), Vector3(0.38, 0.20, 0.14), _material(Color(0.18, 0.30, 0.20), 0.96))
+	_add_accessory_box(forest_outfit, Vector3(-0.22, -0.26, -0.25), Vector3(0.12, 0.16, 0.09), _material(Color(0.60, 0.62, 0.34), 0.85))
+	_add_accessory_box(forest_outfit, Vector3(0.22, -0.26, -0.25), Vector3(0.12, 0.16, 0.09), _material(Color(0.60, 0.62, 0.34), 0.85))
+
+func _fabric_material(color: Color, roughness_value: float, seed_value: int) -> StandardMaterial3D:
+	var noise := FastNoiseLite.new()
+	noise.seed = seed_value
+	noise.frequency = 0.075
+	noise.fractal_octaves = 3
+	var texture := NoiseTexture2D.new()
+	texture.width = 128
+	texture.height = 128
+	texture.seamless = true
+	texture.noise = noise
+	var material := _material(color, roughness_value)
+	material.albedo_texture = texture
+	material.uv1_scale = Vector3(3.0, 3.0, 3.0)
+	return material
+
+func _add_style_motion_animation(library: AnimationLibrary, animation_name: String, looping: bool, keys: Array, phase_offset: float) -> void:
+	var adjusted_keys: Array = []
+	for key in keys:
+		var at := float(key[0])
+		var position: Vector3 = key[1]
+		var rotation: Vector3 = key[2]
+		var amount := sin(at * 4.0 + phase_offset)
+		position += Vector3(amount * 0.012, absf(amount) * 0.008, 0)
+		rotation.z += amount * 0.018
+		adjusted_keys.append([at, position, rotation])
+	_add_motion_animation(library, animation_name, looping, adjusted_keys)
+
 func _create_animation_library() -> void:
 	var library := AnimationLibrary.new()
 	_add_motion_animation(library, "idle", true, [[0.0, Vector3.ZERO, Vector3.ZERO], [0.8, Vector3(0, 0.025, 0), Vector3(0, 0.012, 0)], [1.6, Vector3.ZERO, Vector3.ZERO]])
@@ -261,6 +352,17 @@ func _create_animation_library() -> void:
 	_add_motion_animation(library, "jump", false, [[0.0, Vector3.ZERO, Vector3.ZERO], [0.18, Vector3(0, 0.10, 0), Vector3(-0.08, 0, 0)], [0.52, Vector3(0, 0.14, 0), Vector3(-0.04, 0, 0)], [0.85, Vector3.ZERO, Vector3.ZERO]])
 	_add_motion_animation(library, "slide", false, [[0.0, Vector3.ZERO, Vector3.ZERO], [0.16, Vector3(0, -0.10, 0), Vector3(0.12, 0, 0)], [0.78, Vector3(0, -0.10, 0), Vector3(0.12, 0, 0)]])
 	_add_motion_animation(library, "fall", false, [[0.0, Vector3.ZERO, Vector3.ZERO], [0.22, Vector3(0, -0.08, 0), Vector3(0.25, 0, 0.18)], [0.9, Vector3(0, -0.16, 0), Vector3(0.55, 0, 0.45)]])
+	var base_poses := {
+		"idle": [[0.0, Vector3.ZERO, Vector3.ZERO], [0.8, Vector3(0, 0.025, 0), Vector3(0, 0.012, 0)], [1.6, Vector3.ZERO, Vector3.ZERO]],
+		"run": [[0.0, Vector3.ZERO, Vector3(0.035, 0, 0)], [0.22, Vector3(0, 0.055, 0), Vector3(0.045, 0, 0)], [0.44, Vector3.ZERO, Vector3(0.035, 0, 0)]],
+		"jump": [[0.0, Vector3.ZERO, Vector3.ZERO], [0.18, Vector3(0, 0.10, 0), Vector3(-0.08, 0, 0)], [0.52, Vector3(0, 0.14, 0), Vector3(-0.04, 0, 0)], [0.85, Vector3.ZERO, Vector3.ZERO]],
+		"slide": [[0.0, Vector3.ZERO, Vector3.ZERO], [0.16, Vector3(0, -0.10, 0), Vector3(0.12, 0, 0)], [0.78, Vector3(0, -0.10, 0), Vector3(0.12, 0, 0)]],
+		"fall": [[0.0, Vector3.ZERO, Vector3.ZERO], [0.22, Vector3(0, -0.08, 0), Vector3(0.25, 0, 0.18)], [0.9, Vector3(0, -0.16, 0), Vector3(0.55, 0, 0.45)]]
+	}
+	for variant_id in ["runner", "neon", "sunset", "forest"]:
+		var style_offset := float(style_phase_offsets[variant_id])
+		for state_name in base_poses:
+			_add_style_motion_animation(library, variant_id + "_" + state_name, state_name != "jump" and state_name != "slide" and state_name != "fall", base_poses[state_name], style_offset)
 	animation_player.add_animation_library("", library)
 
 func _add_motion_animation(library: AnimationLibrary, animation_name: String, looping: bool, keys: Array) -> void:
