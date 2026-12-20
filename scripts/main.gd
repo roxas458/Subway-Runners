@@ -49,6 +49,7 @@ func _ready() -> void:
 	menu_ui.join_room_requested.connect(_join_room)
 	menu_ui.disconnect_room_requested.connect(_disconnect_room)
 	menu_ui.ready_requested.connect(_on_ready_requested)
+	menu_ui.lobby_opened.connect(_on_lobby_opened)
 	menu_ui.settings_changed.connect(_apply_settings)
 	_apply_settings(
 		bool(save_data.get_setting("music", true)),
@@ -230,3 +231,7 @@ func _on_ready_requested(value: bool) -> void:
 
 func _on_lobby_state_changed(summary: String, all_ready: bool) -> void:
 	menu_ui.set_lobby_state(summary, all_ready)
+
+func _on_lobby_opened() -> void:
+	menu_ui.set_ready_button_state(network_manager.local_ready)
+	menu_ui.set_lobby_state("Lobby · %d/4 players" % (network_manager.peer_count_changed.get_connections().size()), network_manager.can_start_run())
