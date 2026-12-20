@@ -30,6 +30,9 @@ var shield_time := 0.0
 var boost_time := 0.0
 var shield_charges := 0
 var displayed_powerup := ""
+var network_authoritative := false
+var network_jump_requested := false
+var network_slide_requested := false
 
 func _ready() -> void:
 	name = "Runner"
@@ -50,6 +53,14 @@ func _unhandled_input(event: InputEvent) -> void:
 			touch_active = false
 
 func _handle_swipe(delta: Vector2) -> void:
+	if network_authoritative:
+		if absf(delta.x) > absf(delta.y) and absf(delta.x) > 42.0:
+			lane = maxi(0, lane - 1) if delta.x < 0.0 else mini(2, lane + 1)
+		elif delta.y < -48.0:
+			network_jump_requested = true
+		elif delta.y > 48.0:
+			network_slide_requested = true
+		return
 	if absf(delta.x) > absf(delta.y) and absf(delta.x) > 42.0:
 		lane = maxi(0, lane - 1) if delta.x < 0.0 else mini(2, lane + 1)
 	elif delta.y < -48.0 and is_on_floor() and not sliding:
@@ -60,6 +71,17 @@ func _handle_swipe(delta: Vector2) -> void:
 
 func _physics_process(delta: float) -> void:
 	if not alive:
+		return
+	if network_authoritative:
+		if Input.is_action_just_pressed("move_left"):
+			lane = maxi(0, lane - 1)
+		if Input.is_action_just_pressed("move_right"):
+			lane = mini(2, lane + 1)
+		if Input.is_action_just_pressed("jump") and not sliding:
+			network_jump_requested = true
+		if Input.is_action_just_pressed("slide") and not sliding:
+			network_slide_requested = true
+		_update_camera()
 		return
 	if Input.is_action_just_pressed("move_left"):
 		lane = maxi(0, lane - 1)
@@ -110,9 +132,36 @@ func _physics_process(delta: float) -> void:
 			crashed.emit()
 			return
 
+	_update_camera()
+
+func _update_camera() -> void:
 	if camera:
 		camera.position = Vector3(0, 5.4, 10.5)
 		camera.look_at(global_position + Vector3(0, 1.0, -6.0), Vector3.UP)
+
+func consume_network_input() -> Dictionary:
+	var input_state := {
+		"lane": lane,
+		"jump": network_jump_requested,
+		"slide": network_slide_requested
+	}
+	network_jump_requested = false
+	network_slide_requested = false
+	return input_state
+
+func apply_authoritative_state(position: Vector3, authoritative_velocity: Vector3, authoritative_lane: int, animation: String, powerup: String, seconds_left: float, speed: float, is_sliding: bool) -> void:
+	global_position = position
+	velocity = authoritative_velocity
+	lane = clampi(authoritative_lane, 0, 2)
+	forward_speed = speed
+	sliding = is_sliding
+	magnet_time = seconds_left if powerup == "magnet" else 0.0
+	shield_time = seconds_left if powerup == "shield" else 0.0
+	boost_time = seconds_left if powerup == "boost" else 0.0
+	displayed_powerup = powerup
+	if is_instance_valid(visual):
+		visual.set_mode(animation)
+	_update_camera()
 
 func try_collect_coin(coin: Area3D) -> void:
 	if not is_instance_valid(coin) or bool(coin.get("collected")):
