@@ -145,6 +145,31 @@ jobs:
           grep "CLIENT_RESUME_OK id=1" latency-client-1.log
           grep "PLAYER_RECONNECTED" latency-server.log
 
+      - name: Build and smoke-test dedicated server container
+        shell: bash
+        run: |
+          set -euo pipefail
+          docker build --pull -t subway-runners-dedicated-server:ci .
+          docker run --detach --name subway-runners-container-smoke -p 27126:27126/udp subway-runners-dedicated-server:ci --port=27126
+          cleanup() {
+            docker logs subway-runners-container-smoke || true
+            docker rm --force subway-runners-container-smoke >/dev/null 2>&1 || true
+          }
+          trap cleanup EXIT
+          ready=0
+          for attempt in $(seq 1 50); do
+            if docker logs subway-runners-container-smoke 2>&1 | grep -q "SUBWAY_RUNNERS_AUTHORITATIVE_SERVER_READY port=27126"; then
+              ready=1
+              break
+            fi
+            if [ "$(docker inspect -f '{{.State.Running}}' subway-runners-container-smoke)" != "true" ]; then
+              docker logs subway-runners-container-smoke
+              exit 1
+            fi
+            sleep 0.2
+          done
+          test "$ready" -eq 1
+
       - name: Launch main scene headlessly
         shell: bash
         run: |
