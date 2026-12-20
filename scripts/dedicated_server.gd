@@ -203,7 +203,10 @@ func _rebind_reconnected_player(old_peer: int, new_peer: int, token: String) -> 
 	rpc_id(new_peer, "client_resume_token", token)
 	if run_active:
 		rpc_id(new_peer, "client_start_run", world_seed)
-		_send_authoritative_state(new_peer)
+		if crashed_players.has(new_peer):
+			rpc_id(new_peer, "client_player_crashed", new_peer)
+		else:
+			_send_authoritative_state(new_peer)
 	elif not player_results.is_empty():
 		rpc_id(new_peer, "client_end_run", int(simulation_data.get(new_peer, {}).get("distance", 0.0)))
 	_publish_lobby()
@@ -398,7 +401,7 @@ func _broadcast_authoritative_states() -> void:
 		rpc("client_update_remote", peer_id, position, yaw, velocity, lane, animation, powerup, seconds)
 		rpc("client_authoritative_state", peer_id, position, velocity, lane, yaw, animation, powerup, seconds, int(state["distance"]), int(state["coins"]), float(state["speed"]), bool(state["sliding"]))
 
-@rpc("any_peer", "call_remote", "unreliable")
+@rpc("any_peer", "call_remote", "reliable")
 func server_submit_input(lane: int, jump: bool, slide: bool) -> void:
 	var sender := multiplayer.get_remote_sender_id()
 	if not run_active or not player_skins.has(sender) or crashed_players.has(sender) or disconnected_at.has(sender):
