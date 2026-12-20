@@ -234,4 +234,4 @@ func _on_lobby_state_changed(summary: String, all_ready: bool) -> void:
 
 func _on_lobby_opened() -> void:
 	menu_ui.set_ready_button_state(network_manager.local_ready)
-	menu_ui.set_lobby_state("Lobby · %d/4 players" % (network_manager.peer_count_changed.get_connections().size()), network_manager.can_start_run())
+	menu_ui.set_lobby_state("Lobby · %d/4 players" % network_manager.get_player_count(), network_manager.is_lobby_all_ready())
