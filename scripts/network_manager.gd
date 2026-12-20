@@ -15,7 +15,7 @@ const STATE_SEND_INTERVAL := 1.0 / 15.0
 
 var peer: ENetMultiplayerPeer
 var is_host := false
-var is_connected := false
+var room_active := false
 var local_peer_id := 0
 var room_port := DEFAULT_PORT
 var remote_runners: Dictionary = {}
@@ -45,7 +45,7 @@ func host_room(port: int = DEFAULT_PORT) -> Error:
 		return error
 	multiplayer.multiplayer_peer = peer
 	is_host = true
-	is_connected = true
+	room_active = true
 	local_peer_id = multiplayer.get_unique_id()
 	connection_status_changed.emit("Room hosted · %d/4 players" % 1)
 	peer_count_changed.emit(1)
@@ -66,7 +66,7 @@ func join_room(address: String, port: int = DEFAULT_PORT) -> Error:
 		return error
 	multiplayer.multiplayer_peer = peer
 	is_host = false
-	is_connected = false
+	room_active = false
 	connection_status_changed.emit("Connecting to %s:%d…" % [clean_address, room_port])
 	return OK
 
@@ -76,7 +76,7 @@ func disconnect_room() -> void:
 		multiplayer.multiplayer_peer = null
 	peer = null
 	is_host = false
-	is_connected = false
+	room_active = false
 	local_peer_id = 0
 	for child in remote_root.get_children():
 		child.queue_free()
@@ -97,7 +97,7 @@ func get_lan_address() -> String:
 	return "127.0.0.1"
 
 func _process(delta: float) -> void:
-	if not is_connected or remote_runners.is_empty():
+	if not room_active or remote_runners.is_empty():
 		return
 	state_timer += delta
 	if state_timer < STATE_SEND_INTERVAL:
@@ -114,11 +114,11 @@ func _process(delta: float) -> void:
 		rpc_id(1, "server_receive_state", position, yaw)
 
 func start_shared_run() -> void:
-	if is_host and is_connected:
+	if is_host and room_active:
 		rpc("client_start_run")
 
 func finish_shared_run(distance: int) -> void:
-	if is_host and is_connected:
+	if is_host and room_active:
 		rpc("client_end_run", distance)
 
 func _on_peer_connected(id: int) -> void:
@@ -141,18 +141,18 @@ func _on_peer_disconnected(id: int) -> void:
 		_remove_remote_runner(id)
 
 func _on_connected_to_server() -> void:
-	is_connected = true
+	room_active = true
 	local_peer_id = multiplayer.get_unique_id()
 	connection_status_changed.emit("Connected · waiting for room host")
 	rpc_id(1, "server_register_player", local_skin)
 
 func _on_connection_failed() -> void:
-	connection_failed.emit("Connection failed. Check the IP, port and firewall.")
 	disconnect_room()
+	connection_failed.emit("Connection failed. Check the IP, port and firewall.")
 
 func _on_server_disconnected() -> void:
-	connection_failed.emit("The room host disconnected.")
 	disconnect_room()
+	connection_failed.emit("The room host disconnected.")
 
 @rpc("any_peer", "call_remote", "reliable")
 func server_register_player(skin_id: String) -> void:
