@@ -77,6 +77,8 @@ func _part(mesh: PrimitiveMesh, at: Vector3, dimensions: Vector3, material: Mate
 		(mesh as SphereMesh).height = 1.0
 	var node := MeshInstance3D.new()
 	node.mesh = mesh
+	if mesh is SphereMesh:
+		node.scale = dimensions
 	node.position = at
 	node.material_override = material
 	add_child(node)
