@@ -15,6 +15,7 @@ var dust_particles: CPUParticles3D
 var bone_ids := {}
 var target_bone_rotations := {}
 var style_accessories := {}
+var outfit_accessories := {}
 var pose_blend_speed := 14.0
 
 func _ready() -> void:
@@ -93,6 +94,8 @@ func apply_skin(jacket_color: Color, accent_color: Color) -> void:
 func apply_character_style(style_id: String) -> void:
 	for accessory_id in style_accessories:
 		style_accessories[accessory_id].visible = accessory_id == style_id
+	for outfit_id in outfit_accessories:
+		outfit_accessories[outfit_id].visible = outfit_id == style_id
 	match style_id:
 		"neon":
 			_set_material_color(jacket_material, Color(0.42, 0.12, 0.78))
@@ -169,6 +172,17 @@ func _build_model() -> void:
 	var forest_accessory := _accessory_container("forest")
 	_add_accessory_sphere(forest_accessory, Vector3(-0.31, 0.02, 0.02), Vector3(0.12, 0.22, 0.22), _material(Color(0.20, 0.62, 0.32), 0.65))
 	_add_accessory_sphere(forest_accessory, Vector3(0.31, 0.02, 0.02), Vector3(0.12, 0.22, 0.22), _material(Color(0.20, 0.62, 0.32), 0.65))
+	var neon_outfit := _outfit_container("neon")
+	_add_accessory_box(neon_outfit, Vector3(-0.19, 0.20, -0.22), Vector3(0.045, 0.34, 0.045), _material(Color(0.08, 0.92, 1.0), 0.25))
+	_add_accessory_box(neon_outfit, Vector3(0.19, 0.20, -0.22), Vector3(0.045, 0.34, 0.045), _material(Color(0.08, 0.92, 1.0), 0.25))
+	_add_accessory_box(neon_outfit, Vector3(0, -0.20, -0.23), Vector3(0.42, 0.06, 0.05), _material(Color(0.08, 0.92, 1.0), 0.25))
+	var sunset_outfit := _outfit_container("sunset")
+	_add_accessory_box(sunset_outfit, Vector3(0, 0.34, -0.22), Vector3(0.48, 0.12, 0.08), _material(Color(0.95, 0.26, 0.12), 0.75))
+	_add_accessory_box(sunset_outfit, Vector3(0, -0.30, -0.23), Vector3(0.46, 0.12, 0.07), _material(Color(0.96, 0.72, 0.20), 0.55))
+	var forest_outfit := _outfit_container("forest")
+	_add_accessory_box(forest_outfit, Vector3(0, 0.05, 0.24), Vector3(0.34, 0.48, 0.18), _material(Color(0.12, 0.30, 0.20), 0.82))
+	_add_accessory_box(forest_outfit, Vector3(-0.24, 0.30, 0.02), Vector3(0.12, 0.22, 0.20), _material(Color(0.20, 0.62, 0.32), 0.65))
+	_add_accessory_box(forest_outfit, Vector3(0.24, 0.30, 0.02), Vector3(0.12, 0.22, 0.20), _material(Color(0.20, 0.62, 0.32), 0.65))
 	_attach_box("spine", Vector3(0, -0.08, -0.19), Vector3(0.34, 0.19, 0.045), accent_material)
 	_attach_box("spine", Vector3(0, 0.02, 0.20), Vector3(0.42, 0.48, 0.22), dark_material)
 	_attach_sphere("spine", Vector3(0, 0.30, 0.27), Vector3(0.29, 0.30, 0.16), dark_material)
@@ -265,6 +279,15 @@ func _accessory_container(style_id: String) -> Node3D:
 	container.visible = false
 	attachment.add_child(container)
 	style_accessories[style_id] = container
+	return container
+
+func _outfit_container(style_id: String) -> Node3D:
+	var attachment := _attachment("spine")
+	var container := Node3D.new()
+	container.name = style_id + "_outfit"
+	container.visible = false
+	attachment.add_child(container)
+	outfit_accessories[style_id] = container
 	return container
 
 func _add_accessory_box(parent: Node3D, at: Vector3, dimensions: Vector3, material: Material) -> void:
