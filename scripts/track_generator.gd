@@ -218,7 +218,7 @@ func _create_track_objects(segment: Node3D, segment_z: float, segment_rng: Rando
 		coin.set_meta("pool_key", "coin")
 		coin.set("network_id", "%d-%d" % [segment_index, coin_index])
 		var managers := get_tree().get_nodes_in_group("network_manager")
-		if not managers.is_empty() and managers[0].is_coin_claimed(coin.network_id):
+		if not managers.is_empty() and managers[0].is_coin_claimed(str(coin.get("network_id"))):
 			object_pool.release("coin", coin)
 
 	if segment_rng.randf() < float(difficulty.get("powerup_chance", 0.34)):
@@ -230,7 +230,7 @@ func _create_track_objects(segment: Node3D, segment_z: float, segment_rng: Rando
 		pickup.set_meta("pool_key", pool_key)
 		pickup.set("network_id", "%d-%d" % [segment_index, 0])
 		var managers := get_tree().get_nodes_in_group("network_manager")
-		if not managers.is_empty() and managers[0].is_powerup_claimed(pickup.network_id):
+		if not managers.is_empty() and managers[0].is_powerup_claimed(str(pickup.get("network_id"))):
 			object_pool.release(pool_key, pickup)
 
 func _make_obstacle(kind: String) -> Node:
@@ -275,4 +275,4 @@ func _create_coin_line(segment: Node3D) -> void:
 	for coin_index in range(6):
 		var coin := object_pool.acquire("coin", Callable(self, "_make_coin"), segment, Vector3(0.0, 1.15, -12.0 - coin_index * 2.1))
 		coin.set_meta("pool_key", "coin")
-		coin.network_id = "%d-%d" % [segment_index, coin_index]
+		coin.set("network_id", "%d-%d" % [segment_index, coin_index])
