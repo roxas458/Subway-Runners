@@ -128,12 +128,24 @@ func _setup_environment() -> void:
 	sky.sky_material = sky_material
 	environment.sky = sky
 	environment.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
+	environment.ambient_light_energy = 0.72
 	environment.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	environment.tonemap_exposure = 1.08
+	environment.glow_enabled = true
+	environment.glow_intensity = 0.32
+	environment.glow_strength = 0.72
+	environment.glow_bloom = 0.08
+	environment.fog_enabled = true
+	environment.fog_light_color = Color(0.58, 0.70, 0.82)
+	environment.fog_density = 0.006
 	world.environment = environment
 	add_child(world)
 	var sun := DirectionalLight3D.new()
 	sun.rotation_degrees = Vector3(-48, -28, 0)
-	sun.light_energy = 1.15
+	sun.light_energy = 1.25
+	sun.shadow_enabled = true
+	sun.directional_shadow_max_distance = 75.0
+	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
 	add_child(sun)
 
 func _on_coin_collected(_coin_id: String) -> void:
