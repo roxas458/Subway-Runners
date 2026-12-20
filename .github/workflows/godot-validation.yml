@@ -27,6 +27,17 @@ jobs:
             exit 1
           fi
 
+      - name: Validate character rig, animations and outfits
+        shell: bash
+        run: |
+          set -o pipefail
+          godot --headless --path . --script res://tests/runner_visual_smoke.gd 2>&1 | tee runner-visual-smoke.log
+          if grep -E "SCRIPT ERROR|Parse Error|ERROR:|RUNNER_VISUAL_SMOKE_FAILED" runner-visual-smoke.log; then
+            echo "Runner visual validation failed."
+            exit 1
+          fi
+          grep "RUNNER_VISUAL_SMOKE_OK" runner-visual-smoke.log
+
       - name: Check matchmaking service
         run: |
           cd online-service
