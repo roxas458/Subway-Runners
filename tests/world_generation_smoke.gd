@@ -3,6 +3,7 @@ extends SceneTree
 const TrackGenerator = preload("res://scripts/track_generator.gd")
 const DifficultyCurve = preload("res://scripts/gameplay/difficulty_curve.gd")
 const ObstacleCatalog = preload("res://scripts/gameplay/obstacle_catalog.gd")
+const TrainCatalog = preload("res://scripts/gameplay/train_catalog.gd")
 const WorldEventCatalog = preload("res://scripts/gameplay/world_event_catalog.gd")
 
 func _initialize() -> void:
@@ -13,6 +14,9 @@ func _run() -> void:
 	var profile_late := DifficultyCurve.get_profile(7200.0)
 	if int(profile_start["obstacle_count"]) >= int(profile_late["obstacle_count"]):
 		_fail("Difficulty curve did not increase obstacle density.")
+		return
+	if TrainCatalog.all_variants().size() != 3:
+		_fail("Train catalog should expose three variants.")
 		return
 	if ObstacleCatalog.all_ids().size() < 4:
 		_fail("Obstacle catalog is missing variants.")
