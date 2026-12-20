@@ -1,57 +1,79 @@
 extends Node3D
-## Original stylized runner assembled from smooth low-poly meshes.
+## Procedural low-poly runner driven by a real Skeleton3D and bone poses.
 
-var torso: MeshInstance3D
-var head: MeshInstance3D
-var left_arm: Node3D
-var right_arm: Node3D
-var left_leg: Node3D
-var right_leg: Node3D
+var skeleton: Skeleton3D
+var animation_player: AnimationPlayer
 var run_time := 0.0
 var mode := "run"
 var jacket_material: StandardMaterial3D
 var accent_material: StandardMaterial3D
 var dark_material: StandardMaterial3D
+var skin_material: StandardMaterial3D
 var shoe_material: StandardMaterial3D
+var dust_particles: CPUParticles3D
+var bone_ids := {}
 
 func _ready() -> void:
 	_build_model()
+	_build_animation_library()
 
 func _process(delta: float) -> void:
 	run_time += delta
-	if mode == "run":
-		var swing := sin(run_time * 12.0) * 0.58
-		left_leg.rotation.x = swing
-		right_leg.rotation.x = -swing
-		left_arm.rotation.x = -swing * 0.82
-		right_arm.rotation.x = swing * 0.82
-		torso.position.y = 1.03 + absf(sin(run_time * 12.0)) * 0.035
-	elif mode == "jump":
-		left_arm.rotation.x = -2.15
-		right_arm.rotation.x = -2.15
-		left_leg.rotation.x = -0.35
-		right_leg.rotation.x = 0.48
-	elif mode == "slide":
-		torso.position.y = 0.70
-		torso.rotation.x = -0.82
-		left_arm.rotation.x = -0.35
-		right_arm.rotation.x = -0.35
-		left_leg.rotation.x = 0.9
-		right_leg.rotation.x = 0.9
+	if not is_instance_valid(skeleton):
+		return
+	var phase := run_time * 11.5
+	var swing := sin(phase) * 0.62
+	match mode:
+		"run":
+			_pose("left_thigh", Vector3(swing, 0, 0))
+			_pose("right_thigh", Vector3(-swing, 0, 0))
+			_pose("left_shin", Vector3(maxf(0.0, -swing) * 0.85, 0, 0))
+			_pose("right_shin", Vector3(maxf(0.0, swing) * 0.85, 0, 0))
+			_pose("left_upper_arm", Vector3(-swing * 0.82, 0, 0))
+			_pose("right_upper_arm", Vector3(swing * 0.82, 0, 0))
+			_pose("left_forearm", Vector3(-0.25, 0, 0))
+			_pose("right_forearm", Vector3(-0.25, 0, 0))
+			_pose("spine", Vector3(0.035 + absf(sin(phase)) * 0.025, 0, 0))
+			dust_particles.emitting = true
+		"jump":
+			_pose("left_thigh", Vector3(-0.42, 0, 0))
+			_pose("right_thigh", Vector3(0.48, 0, 0))
+			_pose("left_shin", Vector3(0.65, 0, 0))
+			_pose("right_shin", Vector3(0.35, 0, 0))
+			_pose("left_upper_arm", Vector3(-2.0, 0, 0))
+			_pose("right_upper_arm", Vector3(-2.0, 0, 0))
+			_pose("left_forearm", Vector3(-0.35, 0, 0))
+			_pose("right_forearm", Vector3(-0.35, 0, 0))
+			_pose("spine", Vector3(-0.12, 0, 0))
+			dust_particles.emitting = false
+		"slide":
+			_pose("spine", Vector3(-0.88, 0, 0))
+			_pose("left_thigh", Vector3(0.9, 0, 0))
+			_pose("right_thigh", Vector3(0.9, 0, 0))
+			_pose("left_shin", Vector3(-0.55, 0, 0))
+			_pose("right_shin", Vector3(-0.55, 0, 0))
+			_pose("left_upper_arm", Vector3(-0.25, 0, -0.3))
+			_pose("right_upper_arm", Vector3(-0.25, 0, 0.3))
+			_pose("left_forearm", Vector3(-0.45, 0, 0))
+			_pose("right_forearm", Vector3(-0.45, 0, 0))
+			dust_particles.emitting = true
+		"fall":
+			_pose("spine", Vector3(0.9, 0, 0.35))
+			_pose("head", Vector3(-0.3, 0, 0))
+			_pose("left_thigh", Vector3(-0.7, 0, -0.3))
+			_pose("right_thigh", Vector3(0.65, 0, 0.3))
+			_pose("left_upper_arm", Vector3(-1.3, 0, -0.8))
+			_pose("right_upper_arm", Vector3(-1.3, 0, 0.8))
+			_pose("left_forearm", Vector3(-0.5, 0, 0))
+			_pose("right_forearm", Vector3(-0.5, 0, 0))
+			dust_particles.emitting = false
 
 func set_mode(next_mode: String) -> void:
 	if mode == next_mode:
 		return
 	mode = next_mode
 	if mode == "run":
-		torso.rotation = Vector3.ZERO
-		torso.position.y = 1.03
-		left_leg.rotation = Vector3.ZERO
-		right_leg.rotation = Vector3.ZERO
-		left_arm.rotation = Vector3.ZERO
-		right_arm.rotation = Vector3.ZERO
-	elif mode == "slide":
-		torso.position.y = 0.70
+		_reset_pose()
 
 func apply_skin(jacket_color: Color, accent_color: Color) -> void:
 	if is_instance_valid(jacket_material):
@@ -59,102 +81,164 @@ func apply_skin(jacket_color: Color, accent_color: Color) -> void:
 	if is_instance_valid(accent_material):
 		accent_material.albedo_color = accent_color
 
+func apply_character_style(style_id: String) -> void:
+	match style_id:
+		"neon":
+			_set_material_color(jacket_material, Color(0.42, 0.12, 0.78))
+			_set_material_color(accent_material, Color(0.10, 0.95, 1.0))
+		"sunset":
+			_set_material_color(jacket_material, Color(0.92, 0.24, 0.10))
+			_set_material_color(accent_material, Color(1.0, 0.78, 0.18))
+		"forest":
+			_set_material_color(jacket_material, Color(0.08, 0.40, 0.22))
+			_set_material_color(accent_material, Color(0.72, 1.0, 0.36))
+		_:
+			_set_material_color(jacket_material, Color(0.06, 0.55, 0.82))
+			_set_material_color(accent_material, Color(1.0, 0.72, 0.12))
+
+func _set_material_color(material: StandardMaterial3D, color: Color) -> void:
+	if is_instance_valid(material):
+		material.albedo_color = color
+
 func _build_model() -> void:
 	jacket_material = _material(Color(0.06, 0.55, 0.82), 0.72)
 	dark_material = _material(Color(0.075, 0.09, 0.14), 0.82)
+	skin_material = _material(Color(0.78, 0.54, 0.38), 0.9)
 	shoe_material = _material(Color(0.94, 0.95, 0.98), 0.48)
-	var skin := _material(Color(0.78, 0.54, 0.38), 0.9)
 	accent_material = _material(Color(1.0, 0.72, 0.12), 0.55)
 
-	# Rounded hoodie torso and neck.
-	torso = _capsule_part(Vector3(0, 1.04, 0), 0.34, 0.82, jacket_material)
-	_sphere_part(Vector3(0, 1.48, 0), Vector3(0.16, 0.15, 0.16), skin)
-	head = _sphere_part(Vector3(0, 1.72, -0.015), Vector3(0.31, 0.35, 0.29), skin)
+	skeleton = Skeleton3D.new()
+	skeleton.name = "RunnerSkeleton"
+	add_child(skeleton)
+	_add_bone("root", -1, Vector3.ZERO)
+	_add_bone("spine", 0, Vector3(0, 1.02, 0))
+	_add_bone("head", 1, Vector3(0, 0.68, 0))
+	_add_bone("left_upper_arm", 1, Vector3(-0.38, 0.27, 0))
+	_add_bone("left_forearm", 3, Vector3(0, -0.46, 0))
+	_add_bone("right_upper_arm", 1, Vector3(0.38, 0.27, 0))
+	_add_bone("right_forearm", 5, Vector3(0, -0.46, 0))
+	_add_bone("left_thigh", 0, Vector3(-0.17, 0.68, 0))
+	_add_bone("left_shin", 7, Vector3(0, -0.48, 0))
+	_add_bone("right_thigh", 0, Vector3(0.17, 0.68, 0))
+	_add_bone("right_shin", 9, Vector3(0, -0.48, 0))
 
-	# Hair, cap brim and a small front-facing emblem.
-	_sphere_part(Vector3(0, 1.94, 0.015), Vector3(0.32, 0.18, 0.30), dark_material)
-	_box_part(Vector3(0, 1.91, -0.27), Vector3(0.42, 0.045, 0.20), accent_material)
-	_box_part(Vector3(0, 1.94, -0.31), Vector3(0.12, 0.08, 0.035), shoe_material)
-	_sphere_part(Vector3(-0.105, 1.73, -0.275), Vector3(0.035, 0.045, 0.025), dark_material)
-	_sphere_part(Vector3(0.105, 1.73, -0.275), Vector3(0.035, 0.045, 0.025), dark_material)
+	_attach_capsule("spine", Vector3(0, 0, 0), 0.34, 0.82, jacket_material)
+	_attach_sphere("spine", Vector3(0, 0.49, 0), Vector3(0.16, 0.15, 0.16), skin_material)
+	_attach_sphere("head", Vector3.ZERO, Vector3(0.31, 0.35, 0.29), skin_material)
+	_attach_sphere("head", Vector3(0, 0.20, 0.02), Vector3(0.32, 0.18, 0.30), dark_material)
+	_attach_box("head", Vector3(0, 0.18, -0.27), Vector3(0.42, 0.045, 0.20), accent_material)
+	_attach_sphere("head", Vector3(-0.105, 0.01, -0.275), Vector3(0.035, 0.045, 0.025), dark_material)
+	_attach_sphere("head", Vector3(0.105, 0.01, -0.275), Vector3(0.035, 0.045, 0.025), dark_material)
+	_attach_box("spine", Vector3(0, -0.08, -0.19), Vector3(0.34, 0.19, 0.045), accent_material)
+	_attach_box("spine", Vector3(0, 0.02, 0.20), Vector3(0.42, 0.48, 0.22), dark_material)
+	_attach_box("spine", Vector3(-0.12, 0.44, 0.20), Vector3(0.06, 0.18, 0.08), accent_material)
+	_attach_box("spine", Vector3(0.12, 0.44, 0.20), Vector3(0.06, 0.18, 0.08), accent_material)
 
-	# Hoodie pocket, drawstrings and backpack add a readable silhouette.
-	_box_part(Vector3(0, 0.96, -0.19), Vector3(0.34, 0.19, 0.045), accent_material)
-	_box_part(Vector3(0.0, 1.12, 0.20), Vector3(0.42, 0.48, 0.22), dark_material)
-	_box_part(Vector3(-0.12, 1.47, 0.20), Vector3(0.06, 0.18, 0.08), accent_material)
-	_box_part(Vector3(0.12, 1.47, 0.20), Vector3(0.06, 0.18, 0.08), accent_material)
+	_attach_capsule("left_upper_arm", Vector3(0, -0.21, 0), 0.115, 0.48, jacket_material)
+	_attach_capsule("left_forearm", Vector3(0, -0.20, 0), 0.095, 0.43, jacket_material)
+	_attach_sphere("left_forearm", Vector3(0, -0.45, -0.015), Vector3(0.115, 0.12, 0.12), skin_material)
+	_attach_capsule("right_upper_arm", Vector3(0, -0.21, 0), 0.115, 0.48, jacket_material)
+	_attach_capsule("right_forearm", Vector3(0, -0.20, 0), 0.095, 0.43, jacket_material)
+	_attach_sphere("right_forearm", Vector3(0, -0.45, -0.015), Vector3(0.115, 0.12, 0.12), skin_material)
 
-	left_arm = _make_limb_pivot(Vector3(-0.39, 1.31, 0), jacket_material, skin, shoe_material, true)
-	right_arm = _make_limb_pivot(Vector3(0.39, 1.31, 0), jacket_material, skin, shoe_material, true)
-	left_leg = _make_limb_pivot(Vector3(-0.17, 0.64, 0), dark_material, skin, shoe_material, false)
-	right_leg = _make_limb_pivot(Vector3(0.17, 0.64, 0), dark_material, skin, shoe_material, false)
+	_attach_capsule("left_thigh", Vector3(0, -0.22, 0), 0.13, 0.50, dark_material)
+	_attach_capsule("left_shin", Vector3(0, -0.22, 0), 0.105, 0.48, dark_material)
+	_attach_sphere("left_shin", Vector3(0, -0.45, -0.10), Vector3(0.17, 0.12, 0.25), shoe_material)
+	_attach_capsule("right_thigh", Vector3(0, -0.22, 0), 0.13, 0.50, dark_material)
+	_attach_capsule("right_shin", Vector3(0, -0.22, 0), 0.105, 0.48, dark_material)
+	_attach_sphere("right_shin", Vector3(0, -0.45, -0.10), Vector3(0.17, 0.12, 0.25), shoe_material)
 
-func _make_limb_pivot(at: Vector3, material: Material, hand_material: Material, foot_material: Material, is_arm: bool) -> Node3D:
-	var pivot := Node3D.new()
-	pivot.position = at
-	add_child(pivot)
-	var length := 0.48 if is_arm else 0.48
-	var radius := 0.115 if is_arm else 0.13
-	var limb := _capsule_mesh(radius, length, material)
-	limb.position.y = -length * 0.42
-	pivot.add_child(limb)
-	if is_arm:
-		var hand := _sphere_part_local(pivot, Vector3(0, -0.78, -0.015), Vector3(0.115, 0.12, 0.12), hand_material)
-	else:
-		var shoe := _sphere_part_local(pivot, Vector3(0, -0.72, -0.10), Vector3(0.17, 0.12, 0.25), foot_material)
-		shoe.rotation.x = 0.0
-	return pivot
+	dust_particles = CPUParticles3D.new()
+	dust_particles.name = "FootstepDust"
+	dust_particles.position = Vector3(0, 0.08, 0.22)
+	dust_particles.amount = 12
+	dust_particles.lifetime = 0.42
+	dust_particles.emitting = true
+	dust_particles.direction = Vector3(0, 1, 1)
+	dust_particles.spread = 32.0
+	dust_particles.gravity = Vector3(0, -2.0, 0)
+	dust_particles.initial_velocity_min = 0.25
+	dust_particles.initial_velocity_max = 0.8
+	dust_particles.scale_amount_min = 0.035
+	dust_particles.scale_amount_max = 0.09
+	var dust_mesh := SphereMesh.new()
+	dust_mesh.radius = 0.5
+	dust_mesh.height = 1.0
+	dust_particles.mesh = dust_mesh
+	var dust_material := StandardMaterial3D.new()
+	dust_material.albedo_color = Color(0.65, 0.72, 0.78, 0.45)
+	dust_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	dust_particles.material = dust_material
+	add_child(dust_particles)
 
-func _capsule_part(at: Vector3, radius: float, height: float, material: Material) -> MeshInstance3D:
-	var part := _capsule_mesh(radius, height, material)
-	part.position = at
-	add_child(part)
-	return part
+func _add_bone(bone_name: String, parent_index: int, origin: Vector3) -> void:
+	var index := skeleton.get_bone_count()
+	skeleton.add_bone(bone_name)
+	if parent_index >= 0:
+		skeleton.set_bone_parent(index, parent_index)
+	skeleton.set_bone_rest(index, Transform3D(Basis.IDENTITY, origin))
+	bone_ids[bone_name] = index
 
-func _capsule_mesh(radius: float, height: float, material: Material) -> MeshInstance3D:
+func _attach_capsule(bone_name: String, at: Vector3, radius: float, height: float, material: Material) -> void:
 	var mesh := CapsuleMesh.new()
 	mesh.radius = radius
 	mesh.height = height
 	mesh.radial_segments = 12
 	mesh.rings = 6
-	var part := MeshInstance3D.new()
-	part.mesh = mesh
-	part.material_override = material
-	return part
+	_attach_mesh(bone_name, at, mesh, material)
 
-func _sphere_part(at: Vector3, dimensions: Vector3, material: Material) -> MeshInstance3D:
-	var part := _sphere_mesh(dimensions, material)
-	part.position = at
-	add_child(part)
-	return part
-
-func _sphere_part_local(parent: Node3D, at: Vector3, dimensions: Vector3, material: Material) -> MeshInstance3D:
-	var part := _sphere_mesh(dimensions, material)
-	part.position = at
-	parent.add_child(part)
-	return part
-
-func _sphere_mesh(dimensions: Vector3, material: Material) -> MeshInstance3D:
+func _attach_sphere(bone_name: String, at: Vector3, dimensions: Vector3, material: Material) -> void:
 	var mesh := SphereMesh.new()
 	mesh.radius = 0.5
 	mesh.height = 1.0
 	mesh.radial_segments = 16
 	mesh.rings = 8
+	var attachment := _attachment(bone_name)
 	var part := MeshInstance3D.new()
 	part.mesh = mesh
+	part.position = at
 	part.scale = dimensions
 	part.material_override = material
-	return part
+	attachment.add_child(part)
 
-func _box_part(at: Vector3, dimensions: Vector3, material: Material) -> MeshInstance3D:
+func _attach_box(bone_name: String, at: Vector3, dimensions: Vector3, material: Material) -> void:
 	var mesh := BoxMesh.new()
 	mesh.size = dimensions
+	_attach_mesh(bone_name, at, mesh, material)
+
+func _attach_mesh(bone_name: String, at: Vector3, mesh: Mesh, material: Material) -> void:
+	var attachment := _attachment(bone_name)
 	var part := MeshInstance3D.new()
 	part.mesh = mesh
 	part.position = at
 	part.material_override = material
-	add_child(part)
-	return part
+	attachment.add_child(part)
+
+func _attachment(bone_name: String) -> BoneAttachment3D:
+	var attachment := BoneAttachment3D.new()
+	attachment.bone_name = bone_name
+	skeleton.add_child(attachment)
+	return attachment
+
+func _pose(bone_name: String, euler: Vector3) -> void:
+	if bone_ids.has(bone_name):
+		skeleton.set_bone_pose_rotation(int(bone_ids[bone_name]), Quaternion.from_euler(euler))
+
+func _reset_pose() -> void:
+	for bone_name in bone_ids:
+		skeleton.set_bone_pose_rotation(int(bone_ids[bone_name]), Quaternion.IDENTITY)
+
+func _build_animation_library() -> void:
+	animation_player = AnimationPlayer.new()
+	animation_player.name = "AnimationPlayer"
+	add_child(animation_player)
+	var library := AnimationLibrary.new()
+	for animation_name in ["run", "jump", "slide", "fall"]:
+		var animation := Animation.new()
+		animation.length = 0.8
+		animation.loop_mode = Animation.LOOP_LINEAR if animation_name == "run" else Animation.LOOP_NONE
+		library.add_animation(animation_name, animation)
+	animation_player.add_animation_library("runner", library)
 
 func _material(color: Color, roughness_value: float) -> StandardMaterial3D:
 	var material := StandardMaterial3D.new()
