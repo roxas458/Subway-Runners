@@ -1,0 +1,230 @@
+extends Node
+## ENet room host/client and lightweight remote-runner replication.
+## Direct IP/LAN invitations only; this milestone does not provide NAT traversal or relay servers.
+
+signal connection_status_changed(message: String)
+signal peer_count_changed(count: int)
+signal run_started
+signal run_ended(host_distance: int)
+signal connection_failed(message: String)
+
+const RunnerVisual = preload("res://scripts/runner_visual.gd")
+const DEFAULT_PORT := 27015
+const MAX_REMOTE_PEERS := 3
+const STATE_SEND_INTERVAL := 1.0 / 15.0
+
+var peer: ENetMultiplayerPeer
+var is_host := false
+var is_connected := false
+var local_peer_id := 0
+var room_port := DEFAULT_PORT
+var remote_runners: Dictionary = {}
+var state_timer := 0.0
+var local_skin := "runner"
+var remote_root: Node3D
+
+func _ready() -> void:
+	name = "NetworkManager"
+	remote_root = Node3D.new()
+	remote_root.name = "RemoteRunners"
+	add_child(remote_root)
+	multiplayer.peer_connected.connect(_on_peer_connected)
+	multiplayer.peer_disconnected.connect(_on_peer_disconnected)
+	multiplayer.connected_to_server.connect(_on_connected_to_server)
+	multiplayer.connection_failed.connect(_on_connection_failed)
+	multiplayer.server_disconnected.connect(_on_server_disconnected)
+
+func host_room(port: int = DEFAULT_PORT) -> Error:
+	disconnect_room()
+	peer = ENetMultiplayerPeer.new()
+	room_port = clampi(port, 1024, 65535)
+	var error := peer.create_server(room_port, MAX_REMOTE_PEERS)
+	if error != OK:
+		peer = null
+		connection_failed.emit("Could not host room (error %d)." % error)
+		return error
+	multiplayer.multiplayer_peer = peer
+	is_host = true
+	is_connected = true
+	local_peer_id = multiplayer.get_unique_id()
+	connection_status_changed.emit("Room hosted · %d/4 players" % 1)
+	peer_count_changed.emit(1)
+	return OK
+
+func join_room(address: String, port: int = DEFAULT_PORT) -> Error:
+	disconnect_room()
+	var clean_address := address.strip_edges()
+	if clean_address.is_empty():
+		connection_failed.emit("Enter the host IP address.")
+		return ERR_INVALID_PARAMETER
+	peer = ENetMultiplayerPeer.new()
+	room_port = clampi(port, 1024, 65535)
+	var error := peer.create_client(clean_address, room_port)
+	if error != OK:
+		peer = null
+		connection_failed.emit("Could not connect (error %d)." % error)
+		return error
+	multiplayer.multiplayer_peer = peer
+	is_host = false
+	is_connected = false
+	connection_status_changed.emit("Connecting to %s:%d…" % [clean_address, room_port])
+	return OK
+
+func disconnect_room() -> void:
+	if multiplayer.multiplayer_peer != null:
+		multiplayer.multiplayer_peer.close()
+		multiplayer.multiplayer_peer = null
+	peer = null
+	is_host = false
+	is_connected = false
+	local_peer_id = 0
+	for child in remote_root.get_children():
+		child.queue_free()
+	remote_runners.clear()
+	peer_count_changed.emit(0)
+	connection_status_changed.emit("Not connected")
+
+func set_local_skin(skin_id: String) -> void:
+	local_skin = skin_id
+
+func get_invite_code() -> String:
+	return "%s:%d" % [get_lan_address(), room_port]
+
+func get_lan_address() -> String:
+	for address in IP.get_local_addresses():
+		if address.contains(".") and not address.begins_with("127.") and not address.begins_with("169.254."):
+			return address
+	return "127.0.0.1"
+
+func _process(delta: float) -> void:
+	if not is_connected or remote_runners.is_empty():
+		return
+	state_timer += delta
+	if state_timer < STATE_SEND_INTERVAL:
+		return
+	state_timer = 0.0
+	var local_player := get_tree().get_first_node_in_group("players") as Node3D
+	if not is_instance_valid(local_player):
+		return
+	var position := local_player.global_position
+	var yaw := local_player.global_rotation.y
+	if is_host:
+		rpc("client_update_remote", local_peer_id, position, yaw)
+	else:
+		rpc_id(1, "server_receive_state", position, yaw)
+
+func start_shared_run() -> void:
+	if is_host and is_connected:
+		rpc("client_start_run")
+
+func finish_shared_run(distance: int) -> void:
+	if is_host and is_connected:
+		rpc("client_end_run", distance)
+
+func _on_peer_connected(id: int) -> void:
+	if not is_host:
+		return
+	rpc_id(id, "client_spawn_remote", 1, "runner")
+	for existing_id in remote_runners.keys():
+		rpc_id(id, "client_spawn_remote", int(existing_id), str(remote_runners[existing_id].get_meta("skin_id", "runner")))
+	rpc("client_spawn_remote", id, "runner")
+	peer_count_changed.emit(multiplayer.get_peers().size() + 1)
+	connection_status_changed.emit("Player connected · %d/4" % (multiplayer.get_peers().size() + 1))
+
+func _on_peer_disconnected(id: int) -> void:
+	if is_host:
+		rpc("client_remove_remote", id)
+		peer_count_changed.emit(multiplayer.get_peers().size() + 1)
+		connection_status_changed.emit("Player left · %d/4" % (multiplayer.get_peers().size() + 1))
+	else:
+		_remove_remote_runner(id)
+
+func _on_connected_to_server() -> void:
+	is_connected = true
+	local_peer_id = multiplayer.get_unique_id()
+	connection_status_changed.emit("Connected · waiting for room host")
+	rpc_id(1, "server_register_player", local_skin)
+
+func _on_connection_failed() -> void:
+	connection_failed.emit("Connection failed. Check the IP, port and firewall.")
+	disconnect_room()
+
+func _on_server_disconnected() -> void:
+	connection_failed.emit("The room host disconnected.")
+	disconnect_room()
+
+@rpc("any_peer", "call_remote", "reliable")
+func server_register_player(skin_id: String) -> void:
+	if not multiplayer.is_server():
+		return
+	var sender_id := multiplayer.get_remote_sender_id()
+	if sender_id <= 1 or multiplayer.get_peers().size() > MAX_REMOTE_PEERS:
+		return
+	rpc_id(sender_id, "client_spawn_remote", 1, "runner")
+	for existing_id in remote_runners.keys():
+		rpc_id(sender_id, "client_spawn_remote", int(existing_id), str(remote_runners[existing_id].get_meta("skin_id", "runner")))
+	rpc("client_spawn_remote", sender_id, skin_id)
+	peer_count_changed.emit(multiplayer.get_peers().size() + 1)
+	connection_status_changed.emit("Room active · %d/4 players" % (multiplayer.get_peers().size() + 1))
+
+@rpc("any_peer", "call_remote", "unreliable")
+func server_receive_state(position: Vector3, yaw: float) -> void:
+	if not multiplayer.is_server():
+		return
+	var sender_id := multiplayer.get_remote_sender_id()
+	if sender_id <= 1 or not multiplayer.get_peers().has(sender_id):
+		return
+	rpc("client_update_remote", sender_id, position, yaw)
+
+@rpc("authority", "call_remote", "reliable")
+func client_spawn_remote(peer_id: int, skin_id: String) -> void:
+	if peer_id == multiplayer.get_unique_id() or remote_runners.has(peer_id):
+		return
+	var runner := Node3D.new()
+	runner.name = "RemoteRunner_%d" % peer_id
+	var visual := RunnerVisual.new()
+	runner.add_child(visual)
+	var skin_colors := {
+		"runner": [Color(0.06, 0.55, 0.82), Color(1.0, 0.72, 0.12)],
+		"neon": [Color(0.55, 0.18, 0.92), Color(0.12, 0.95, 1.0)],
+		"sunset": [Color(0.92, 0.28, 0.12), Color(1.0, 0.78, 0.18)],
+		"forest": [Color(0.10, 0.48, 0.28), Color(0.72, 1.0, 0.36)]
+	}
+	var colors: Array = skin_colors.get(skin_id, skin_colors["runner"])
+	visual.apply_skin(colors[0], colors[1])
+	var name_tag := Label3D.new()
+	name_tag.text = "RUNNER %d" % peer_id
+	name_tag.position = Vector3(0, 2.15, 0)
+	name_tag.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	name_tag.font_size = 32
+	name_tag.pixel_size = 0.006
+	runner.add_child(name_tag)
+	remote_root.add_child(runner)
+	remote_runners[peer_id] = runner
+	runner.set_meta("skin_id", skin_id)
+
+@rpc("authority", "call_remote", "unreliable")
+func client_update_remote(peer_id: int, position: Vector3, yaw: float) -> void:
+	var runner: Node3D = remote_runners.get(peer_id)
+	if not is_instance_valid(runner):
+		return
+	runner.global_position = runner.global_position.lerp(position, 0.55)
+	runner.global_rotation.y = lerp_angle(runner.global_rotation.y, yaw, 0.55)
+
+@rpc("authority", "call_remote", "reliable")
+func client_remove_remote(peer_id: int) -> void:
+	_remove_remote_runner(peer_id)
+
+func _remove_remote_runner(peer_id: int) -> void:
+	var runner: Node3D = remote_runners.get(peer_id)
+	if is_instance_valid(runner):
+		runner.queue_free()
+	remote_runners.erase(peer_id)
+
+@rpc("authority", "call_remote", "reliable")
+func client_start_run() -> void:
+	run_started.emit()
+
+@rpc("authority", "call_remote", "reliable")
+func client_end_run(host_distance: int) -> void:
+	run_ended.emit(host_distance)
