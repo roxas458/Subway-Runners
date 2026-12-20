@@ -250,7 +250,7 @@ func server_register_player(skin_id: String) -> void:
 	if not multiplayer.is_server():
 		return
 	var sender_id := multiplayer.get_remote_sender_id()
-	if sender_id <= 1 or not multiplayer.get_peers().has(sender_id) or ready_states.has(sender_id):
+	if sender_id <= 1 or not multiplayer.get_peers().has(sender_id):
 		return
 	ready_states[sender_id] = false
 	rpc_id(sender_id, "client_spawn_remote", 1, local_skin)
