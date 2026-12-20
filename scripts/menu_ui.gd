@@ -152,6 +152,8 @@ func _build_interface() -> void:
 	result_panel.add_theme_stylebox_override("panel", _panel_style(Color(0.035, 0.075, 0.13, 0.98), Color(0.96, 0.67, 0.20, 0.9), 22))
 	root.add_child(result_panel)
 	result_panel.hide()
+	get_viewport().size_changed.connect(_on_viewport_resized)
+	_on_viewport_resized()
 
 func _build_preview(parent: GridContainer) -> void:
 	preview_card = PanelContainer.new()
@@ -436,8 +438,8 @@ func _panel_style(fill: Color, border_color: Color, radius: int) -> StyleBoxFlat
 	style.content_margin_bottom = 8
 	return style
 
-func _notification(what: int) -> void:
-	if what != Control.NOTIFICATION_RESIZED or not is_instance_valid(main_frame):
+func _on_viewport_resized() -> void:
+	if not is_instance_valid(main_frame):
 		return
 	var viewport_size := get_viewport().get_visible_rect().size
 	var half_width := minf(500.0, viewport_size.x * 0.46)
