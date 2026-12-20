@@ -1,0 +1,52 @@
+# Subway Runners — Modular Architecture
+
+## Goals
+
+Subway Runners is being organized as a set of independent gameplay and service modules. The current migration is incremental: existing script paths remain stable so scenes, resources and network code are not broken by a large file move.
+
+## Runtime layers
+
+| Layer | Responsibility | Current implementation |
+|---|---|---|
+| Core | Cross-module events and service lookup | `scripts/core/game_events.gd`, `scripts/core/module_registry.gd` |
+| Bootstrap | Composition root, startup and lifecycle orchestration | `scripts/main.gd` |
+| Gameplay | Runner movement, collisions, power-ups and run rules | `scripts/player_controller.gd`, `scripts/hud.gd` |
+| World | Track generation, stations, trains, traffic and pickups | `scripts/track_generator.gd`, `scripts/station_environment.gd`, related world scripts |
+| Presentation | Menus, character visuals and HUD presentation | `scripts/menu_ui.gd`, `scripts/runner_visual.gd`, `scripts/hud.gd` |
+| Profile | Coins, unlocks, progression and preferences | `scripts/save_data.gd` |
+| Audio | Music and one-shot sound effects | `scripts/music_player.gd`, `scripts/sound_manager.gd` |
+| Online | Rooms, replication, authoritative simulation and directory communication | `scripts/network_manager.gd`, `scripts/dedicated_server.gd`, `online-service/` |
+
+## Core contracts
+
+### GameEvents
+
+`GameEvents` is an autoload signal bus for facts that multiple modules may observe. It must not own gameplay state or call into concrete UI nodes. Add a signal when an event has multiple independent consumers; keep direct typed signals for tightly coupled local interactions.
+
+### ModuleRegistry
+
+`ModuleRegistry` is an autoload service locator for long-lived runtime services. Use stable StringName IDs such as `profile`, `audio`, `network`, `menu`, `player`, `world` and `hud`. It stores weak references so the registry does not keep freed scene nodes alive. A module must handle a missing service gracefully.
+
+### Bootstrap rules
+
+- `main.gd` is the composition root: it creates modules, injects dependencies, connects top-level signals and coordinates scene lifecycle.
+- Feature modules should not preload or reach into `main.gd`.
+- Prefer signals for notifications and explicit method calls for commands.
+- Keep profile persistence behind the profile module.
+- Keep network transport and authority rules inside the online module.
+- World generation must remain deterministic from the shared run seed.
+- Do not move or rename existing scripts until all resource paths and tests are updated in the same change.
+
+## Migration plan
+
+1. **Foundation (current):** add global event bus, weak-reference service registry and document module boundaries.
+2. **Session module:** extract run state, start/end flow and result handling from the bootstrap.
+3. **Gameplay modules:** separate input, runner movement, collision/pickup handling and power-up lifecycle.
+4. **World modules:** isolate deterministic generation, track segments, station themes and obstacle catalogs.
+5. **Presentation modules:** split menu pages, profile, shop, achievements, settings and HUD from UI construction.
+6. **Online modules:** isolate room/lobby, transport, replication, server authority and reconnect/session directory.
+7. **Validation:** add focused headless tests for service lifecycle, event contracts and module boundaries; perform manual Godot and multiplayer validation.
+
+## Current status
+
+The core foundation and initial bootstrap integration are committed. The game has not yet been run in Godot after this change; treat this as an architecture migration in progress, not a completed full rewrite.
