@@ -21,7 +21,7 @@ func _build_vehicle(variant: int) -> void:
 	var colors := [Color(0.82, 0.23, 0.12), Color(0.10, 0.40, 0.72), Color(0.88, 0.66, 0.18), Color(0.16, 0.48, 0.32)]
 	var body_material := _material(colors[variant], 0.35, 0.18)
 	var glass_material := _material(Color(0.08, 0.18, 0.26), 0.18, 0.32)
-	var tire_material := _material(Color(0.035, 0.04, 0.05), 0.92)
+	var tire_material := _material(Color(0.035, 0.04, 0.05), 0.92, 0.0)
 	_add_box(Vector3(1.35, 0.55, 2.45), Vector3(0, 0.55, 0), body_material)
 	_add_box(Vector3(1.05, 0.42, 1.15), Vector3(0, 1.00, -0.10), glass_material)
 	_add_box(Vector3(1.40, 0.12, 0.24), Vector3(0, 0.79, -1.12), body_material)
