@@ -84,6 +84,10 @@ This project is independent and does not contain Subway Surfers source code, cha
 - Per-player reconnect tokens with a 30-second session-resume window
 - Automatic room-directory registration retry and periodic room lease renewal
 
+## Architecture
+
+The project is migrating to a modular architecture with a core event bus, weak-reference service registry, and separate gameplay, world, presentation, profile, audio and online responsibilities. See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for module boundaries, dependency rules and the staged migration plan. Existing resource paths are preserved during the migration.
+
 ## Run locally
 
 Open this repository folder in Godot 4.3 and run the project. Main scene: \`res://scenes/main.tscn\`.
