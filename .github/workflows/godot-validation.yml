@@ -27,6 +27,17 @@ jobs:
             exit 1
           fi
 
+      - name: Run modular world generation regression tests
+        shell: bash
+        run: |
+          set -o pipefail
+          godot --headless --path . --script res://tests/world_generation_smoke.gd 2>&1 | tee world-generation-smoke.log
+          if grep -E "SCRIPT ERROR|Parse Error|WORLD_GENERATION_SMOKE_FAILED" world-generation-smoke.log; then
+            echo "World generation validation failed."
+            exit 1
+          fi
+          grep "WORLD_GENERATION_SMOKE_OK" world-generation-smoke.log
+
       - name: Validate character rig, animations and outfits
         shell: bash
         run: |
