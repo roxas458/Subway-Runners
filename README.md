@@ -165,7 +165,7 @@ The directory uses an in-memory room registry. Render's free web service can sle
 
 ## Validation
 
-The GitHub Actions workflow is manual-only (`workflow_dispatch`). Repository pushes do not start automatic validation or Windows builds. The workflow includes headless character, deterministic world-generation, dedicated-server and four-client multiplayer checks. The world-generation smoke test now exercises four independent generators with the same seed, streamed segments, safe-lane continuity and bounded object-pool reuse. The workflow has not yet been executed for 0.12.1. Manual Godot gameplay checks and real-device/public-internet testing remain necessary.
+The GitHub Actions workflow is manual-only (`workflow_dispatch`). Repository pushes do not start automatic validation or Windows builds. The workflow includes headless character, deterministic world-generation, dedicated-server and four-client multiplayer checks. The world-generation smoke test now exercises four independent generators with the same seed across repeated streaming advances, moving-train speed profiles, safe-lane continuity and bounded object-pool reuse. The workflow has not yet been executed for 0.12.1. Manual Godot gameplay checks and real-device/public-internet testing remain necessary.
 
 ## License
 
