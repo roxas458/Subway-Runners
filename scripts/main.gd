@@ -6,10 +6,12 @@ const GameHud = preload("res://scripts/hud.gd")
 const MenuUI = preload("res://scripts/menu_ui.gd")
 const SaveData = preload("res://scripts/save_data.gd")
 const MusicPlayer = preload("res://scripts/music_player.gd")
+const SoundManager = preload("res://scripts/sound_manager.gd")
 
 var save_data: RefCounted
 var menu_ui: CanvasLayer
 var music_player: Node
+var sound_manager: Node
 var gameplay_root: Node3D
 var player: CharacterBody3D
 var track: Node3D
@@ -25,6 +27,8 @@ func _ready() -> void:
 	_setup_environment()
 	music_player = MusicPlayer.new()
 	add_child(music_player)
+	sound_manager = SoundManager.new()
+	add_child(sound_manager)
 	menu_ui = MenuUI.new()
 	add_child(menu_ui)
 	menu_ui.setup(save_data)
@@ -93,6 +97,7 @@ func _setup_environment() -> void:
 
 func _on_coin_collected() -> void:
 	coins += 1
+	sound_manager.play_effect("coin")
 	hud.set_values(int(distance), coins, best_distance)
 
 func _on_powerup_changed(kind: String, seconds_left: float) -> void:
@@ -104,11 +109,14 @@ func _on_powerup_changed(kind: String, seconds_left: float) -> void:
 		"": ""
 	}
 	hud.set_powerup(labels.get(kind, ""))
+	if kind in ["magnet", "shield", "boost"]:
+		sound_manager.play_effect("powerup")
 
 func _on_player_crashed() -> void:
 	if game_over:
 		return
 	game_over = true
+	sound_manager.play_effect("crash")
 	var final_distance := int(distance)
 	save_data.save_run(final_distance, coins)
 	best_distance = save_data.get_best_distance()
@@ -119,6 +127,8 @@ func _on_player_crashed() -> void:
 func _apply_settings(music_enabled: bool, sound_enabled: bool, quality: String) -> void:
 	if is_instance_valid(music_player):
 		music_player.set_enabled(music_enabled)
+	if is_instance_valid(sound_manager):
+		sound_manager.set_enabled(sound_enabled)
 	match quality:
 		"performance":
 			get_viewport().msaa_3d = Viewport.MSAA_DISABLED
