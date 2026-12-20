@@ -169,7 +169,7 @@ func _create_city_block(segment: Node3D, segment_z: float, segment_rng: RandomNu
 		var train_side := -1.0 if segment_rng.randf() < 0.5 else 1.0
 		var train_variant := TrainCatalog.choose_passing_variant(segment_rng)
 		var train_key := "passing_train:%d:%d" % [train_variant, int(train_side)]
-		var passing_train := object_pool.acquire(train_key, Callable(self, "_make_passing_train").bind(int(absf(segment_z) * 37.0) + segment_index * 43, train_side, train_variant), segment, Vector3(train_side * 7.35, 0.0, -35.0))
+		var passing_train: Node = object_pool.acquire(train_key, Callable(self, "_make_passing_train").bind(int(absf(segment_z) * 37.0) + segment_index * 43, train_side, train_variant), segment, Vector3(train_side * 7.35, 0.0, -35.0))
 		passing_train.set_meta("pool_key", train_key)
 		passing_train.call("reset_for_reuse", int(absf(segment_z) * 37.0) + segment_index * 43, train_side)
 	var palette := [
@@ -261,17 +261,17 @@ func _create_track_objects(segment: Node3D, segment_z: float, segment_rng: Rando
 		if obstacle_id == "train":
 			var variant := TrainCatalog.choose_variant(segment_rng)
 			var pool_key := "train:%d" % variant
-			var train := object_pool.acquire(pool_key, Callable(self, "_make_train_obstacle").bind(variant), segment, obstacle_position)
+			var train: Node = object_pool.acquire(pool_key, Callable(self, "_make_train_obstacle").bind(variant), segment, obstacle_position)
 			train.set_meta("pool_key", pool_key)
 		else:
 			var pool_key := "obstacle:%s" % obstacle_id
-			var obstacle := object_pool.acquire(pool_key, Callable(self, "_make_obstacle").bind(obstacle_id), segment, obstacle_position)
+			var obstacle: Node = object_pool.acquire(pool_key, Callable(self, "_make_obstacle").bind(obstacle_id), segment, obstacle_position)
 			obstacle.set_meta("pool_key", pool_key)
 
 	var coin_count := int(difficulty.get("coin_count", 5))
 	for coin_index in range(coin_count):
 		var coin_position := Vector3((safe_lane - 1) * LANE_WIDTH, 1.15, -7.0 - coin_index * 2.1)
-		var coin := object_pool.acquire("coin", Callable(self, "_make_coin"), segment, coin_position)
+		var coin: Node = object_pool.acquire("coin", Callable(self, "_make_coin"), segment, coin_position)
 		coin.set_meta("pool_key", "coin")
 		coin.set("network_id", "%d-%d" % [segment_index, coin_index])
 		var managers := get_tree().get_nodes_in_group("network_manager")
@@ -283,7 +283,7 @@ func _create_track_objects(segment: Node3D, segment_z: float, segment_rng: Rando
 		var powerup_type: String = types[segment_rng.randi_range(0, types.size() - 1)]
 		var pool_key := "powerup:%s" % powerup_type
 		var pickup_position := Vector3((safe_lane - 1) * LANE_WIDTH, 1.35, float(layout["powerup_z"]))
-		var pickup := object_pool.acquire(pool_key, Callable(self, "_make_powerup").bind(powerup_type), segment, pickup_position)
+		var pickup: Node = object_pool.acquire(pool_key, Callable(self, "_make_powerup").bind(powerup_type), segment, pickup_position)
 		pickup.set_meta("pool_key", pool_key)
 		pickup.set("network_id", "%d-%d" % [segment_index, 0])
 		var managers := get_tree().get_nodes_in_group("network_manager")
