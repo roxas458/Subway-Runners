@@ -6,6 +6,7 @@ const PlayerController = preload("res://scripts/player_controller.gd")
 var manager: Node
 var got_authoritative_state := false
 var client_id := "?"
+var slow_network := false
 
 func _initialize() -> void:
 	call_deferred("_run")
@@ -17,6 +18,8 @@ func _run() -> void:
 			port = clampi(int(argument.trim_prefix("--port=")), 1024, 65535)
 		if argument.begins_with("--client-id="):
 			client_id = argument.trim_prefix("--client-id=")
+		if argument == "--slow-network":
+			slow_network = true
 	var main := Node3D.new()
 	main.name = "Main"
 	root.add_child(main)
@@ -33,12 +36,12 @@ func _run() -> void:
 	if error != OK:
 		_fail("Could not start ENet client: %d" % error)
 		return
-	await create_timer(0.7).timeout
+	await create_timer(2.0 if slow_network else 0.7).timeout
 	if not manager.room_active:
 		_fail("Client did not connect to the dedicated server.")
 		return
 	manager.set_local_ready(true)
-	await create_timer(2.5).timeout
+	await create_timer(4.0 if slow_network else 2.5).timeout
 	if not got_authoritative_state:
 		_fail("No authoritative state snapshot received.")
 		return
@@ -49,7 +52,7 @@ func _run() -> void:
 			_fail("Server did not issue a resume token.")
 			return
 		manager.call("_schedule_reconnect", "CI reconnect test")
-		await create_timer(4.0).timeout
+		await create_timer(6.0 if slow_network else 4.0).timeout
 		if not manager.room_active or str(manager.get("resume_token")) != token_before:
 			_fail("Dedicated match session did not resume with its original token.")
 			return
