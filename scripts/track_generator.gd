@@ -11,20 +11,23 @@ const Powerup = preload("res://scripts/powerup_pickup.gd")
 const CityTraffic = preload("res://scripts/city_traffic.gd")
 const StationEnvironment = preload("res://scripts/station_environment.gd")
 const PassingTrain = preload("res://scripts/passing_train.gd")
+const WorldSegment = preload("res://scripts/world_segment.gd")
+const DifficultyCurve = preload("res://scripts/gameplay/difficulty_curve.gd")
+const ObstacleCatalog = preload("res://scripts/gameplay/obstacle_catalog.gd")
+const WorldEventCatalog = preload("res://scripts/gameplay/world_event_catalog.gd")
 
 const TRACK_PALETTES := [Color(0.19, 0.22, 0.27), Color(0.24, 0.20, 0.18), Color(0.16, 0.24, 0.25), Color(0.22, 0.22, 0.29)]
 
 var segments: Array[Node3D] = []
 var next_z := 0.0
-var rng := RandomNumberGenerator.new()
+var seed_rng := RandomNumberGenerator.new()
 var segment_index := 0
 var world_seed := 0
 
 func _ready() -> void:
 	if world_seed == 0:
-		rng.randomize()
-	else:
-		rng.seed = world_seed
+		seed_rng.randomize()
+		world_seed = seed_segment_rng.randi_range(1, 2147483647)
 	for index in SEGMENT_COUNT:
 		_create_segment(-float(index) * SEGMENT_LENGTH)
 
@@ -36,14 +39,20 @@ func update_ahead(player_z: float) -> void:
 
 func _create_segment(z_position: float) -> void:
 	segment_index += 1
-	var segment := Node3D.new()
+	var segment_seed := int(absf(float(world_seed) + float(segment_index) * 104729.0))
+	var segment_rng := RandomNumberGenerator.new()
+	segment_rng.seed = segment_seed
+	var difficulty := DifficultyCurve.get_segment_profile(segment_index, SEGMENT_LENGTH)
+	var event_id := WorldEventCatalog.choose_event(segment_rng, difficulty, segment_index)
+	var segment := WorldSegment.new()
+	segment.configure(segment_index, segment_seed, event_id, int(difficulty["level"]))
 	segment.position.z = z_position
 	next_z = z_position - SEGMENT_LENGTH
 	add_child(segment)
 	segments.append(segment)
 	_create_railway(segment)
-	_create_city_block(segment, z_position)
-	_create_track_objects(segment, z_position)
+	_create_city_block(segment, z_position, segment_rng, event_id)
+	_create_track_objects(segment, z_position, segment_rng, difficulty, event_id)
 
 func _create_railway(segment: Node3D) -> void:
 	var ground_body := StaticBody3D.new()
@@ -86,13 +95,13 @@ func _create_railway(segment: Node3D) -> void:
 		curb.material_override = curb_material
 		segment.add_child(curb)
 
-func _create_city_block(segment: Node3D, segment_z: float) -> void:
-	var is_station := segment_index > 2 and segment_index % 4 == 0
-	if is_station:
+func _create_city_block(segment: Node3D, segment_z: float, segment_rng: RandomNumberGenerator, event_id: String) -> void:
+	var event_definition: Dictionary = WorldEventCatalog.get_definition(event_id)
+	if bool(event_definition.get("station", false)):
 		var station := StationEnvironment.new()
 		station.configure(int(absf(segment_z) * 31.0) + segment_index * 101, int(segment_index / 4) % 3)
 		segment.add_child(station)
-		if rng.randf() < 0.78:
+		if bool(event_definition.get("passing_train", false)) or segment_rng.randf() < 0.78:
 			var passing_train := PassingTrain.new()
 			passing_train.configure(int(absf(segment_z) * 37.0) + segment_index * 43, -1.0 if rng.randf() < 0.5 else 1.0)
 			segment.add_child(passing_train)
@@ -104,11 +113,11 @@ func _create_city_block(segment: Node3D, segment_z: float) -> void:
 	]
 	for side in [-1.0, 1.0]:
 		var building := CityBuilding.new()
-		var width := rng.randf_range(4.0, 6.5)
+		var width := segment_rng.randf_range(4.0, 6.5)
 		var height := rng.randf_range(9.0, 19.0)
 		building.position = Vector3(side * rng.randf_range(12.0, 13.5), 0.0, -SEGMENT_LENGTH * 0.5)
 		segment.add_child(building)
-		building.configure(width, height, SEGMENT_LENGTH, palette[rng.randi_range(0, palette.size() - 1)], int(absf(segment_z) * 13.0) + int(side * 100.0))
+		building.configure(width, height, SEGMENT_LENGTH, palette[segment_rng.randi_range(0, palette.size() - 1)], int(absf(segment_z) * 13.0) + int(side * 100.0))
 		_create_streetlight(segment, side)
 		if not is_station and rng.randf() < 0.72:
 			var traffic := CityTraffic.new()
@@ -148,48 +157,49 @@ func _create_streetlight(segment: Node3D, side: float) -> void:
 	lamp.material_override = glow
 	segment.add_child(lamp)
 
-func _create_track_objects(segment: Node3D, segment_z: float) -> void:
-	# Keep the opening stretch clear so the player can learn controls before hazards begin.
+func _create_track_objects(segment: Node3D, segment_z: float, segment_rng: RandomNumberGenerator, difficulty: Dictionary, event_id: String) -> void:
+	# The opening two segments remain obstacle-free while introducing a readable coin path.
 	if absf(segment_z) < SEGMENT_LENGTH * 2.0:
 		_create_coin_line(segment)
 		return
 
-	var obstacle_count := rng.randi_range(2, 4)
+	var safe_lane := segment_rng.randi_range(0, 2)
+	var obstacle_count := int(difficulty.get("obstacle_count", 1))
+	if event_id == "maintenance":
+		obstacle_count = mini(3, obstacle_count + 1)
+	var blocked_lanes: Array[int] = [0, 1, 2]
+	blocked_lanes.erase(safe_lane)
 	for obstacle_index in range(obstacle_count):
-		var obstacle_lane := rng.randi_range(0, 2)
-		var obstacle_z := -rng.randf_range(8.0, SEGMENT_LENGTH - 3.0)
-		if rng.randf() < 0.20:
+		var obstacle_lane := blocked_lanes[segment_rng.randi_range(0, blocked_lanes.size() - 1)]
+		var obstacle_z := -8.0 - float(obstacle_index) * 8.0
+		var obstacle_id := ObstacleCatalog.choose_id(segment_rng, int(difficulty.get("level", 1)), segment_rng.randf() < float(difficulty.get("train_chance", 0.08)))
+		if obstacle_id == "train":
 			var train := TrainObstacle.new()
-			train.configure(rng.randi_range(0, 2))
+			train.configure(segment_rng.randi_range(0, 2))
 			train.position = Vector3((obstacle_lane - 1) * LANE_WIDTH, 0.0, obstacle_z)
 			segment.add_child(train)
 		else:
 			var obstacle := Obstacle.new()
-			obstacle.position = Vector3((obstacle_lane - 1) * LANE_WIDTH, 0.65, obstacle_z)
+			obstacle.configure(obstacle_id)
+			obstacle.position = Vector3((obstacle_lane - 1) * LANE_WIDTH, 0.0, obstacle_z)
 			segment.add_child(obstacle)
 
-	var coin_lane := rng.randi_range(0, 2)
-	var coin_line := rng.randf() < 0.55
-	for coin_index in range(rng.randi_range(5, 8)):
+	var coin_count := int(difficulty.get("coin_count", 5))
+	for coin_index in range(coin_count):
 		var coin := Coin.new()
 		coin.network_id = "%d-%d" % [segment_index, coin_index]
-		if coin_line:
-			coin.position = Vector3((coin_lane - 1) * LANE_WIDTH, 1.15, -8.0 - coin_index * 2.1)
-		else:
-			var lane_choice := rng.randi_range(0, 2)
-			coin.position = Vector3((lane_choice - 1) * LANE_WIDTH, 1.15, -8.0 - coin_index * 2.1)
+		coin.position = Vector3((safe_lane - 1) * LANE_WIDTH, 1.15, -7.0 - coin_index * 2.1)
 		segment.add_child(coin)
 		var managers := get_tree().get_nodes_in_group("network_manager")
 		if not managers.is_empty() and managers[0].is_coin_claimed(coin.network_id):
 			coin.queue_free()
 
-	if rng.randf() < 0.34:
+	if segment_rng.randf() < float(difficulty.get("powerup_chance", 0.34)):
 		var pickup := Powerup.new()
 		var types := ["magnet", "shield", "boost"]
-		pickup.configure(types[rng.randi_range(0, types.size() - 1)])
+		pickup.configure(types[segment_rng.randi_range(0, types.size() - 1)])
 		pickup.network_id = "%d-%d" % [segment_index, 0]
-		var pickup_lane := rng.randi_range(0, 2)
-		pickup.position = Vector3((pickup_lane - 1) * LANE_WIDTH, 1.35, -rng.randf_range(14.0, 29.0))
+		pickup.position = Vector3((safe_lane - 1) * LANE_WIDTH, 1.35, -27.0)
 		segment.add_child(pickup)
 		var managers := get_tree().get_nodes_in_group("network_manager")
 		if not managers.is_empty() and managers[0].is_powerup_claimed(pickup.network_id):
