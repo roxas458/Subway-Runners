@@ -2,14 +2,20 @@ extends CharacterBody3D
 
 signal coin_collected
 signal crashed
+signal powerup_changed(kind: String, seconds_left: float)
 
 const RunnerVisual = preload("res://scripts/runner_visual.gd")
 const LANE_WIDTH := 2.4
 const GRAVITY := 24.0
 const JUMP_VELOCITY := 9.0
 const LANE_SMOOTHING := 13.0
+const MAGNET_RADIUS := 8.0
+const MAGNET_DURATION := 9.0
+const SHIELD_DURATION := 12.0
+const BOOST_DURATION := 5.0
 
 var lane := 1
+var base_speed := 13.0
 var forward_speed := 13.0
 var sliding := false
 var slide_timer := 0.0
@@ -19,6 +25,10 @@ var camera: Camera3D
 var body_shape: CollisionShape3D
 var touch_start := Vector2.ZERO
 var touch_active := false
+var magnet_time := 0.0
+var shield_time := 0.0
+var boost_time := 0.0
+var shield_charges := 0
 
 func _ready() -> void:
 	name = "Runner"
@@ -40,17 +50,12 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _handle_swipe(delta: Vector2) -> void:
 	if absf(delta.x) > absf(delta.y) and absf(delta.x) > 42.0:
-		if delta.x < 0.0:
-			lane = maxi(0, lane - 1)
-		else:
-			lane = mini(2, lane + 1)
-	elif delta.y < -48.0:
-		if is_on_floor() and not sliding:
-			velocity.y = JUMP_VELOCITY
-			visual.set_mode("jump")
-	elif delta.y > 48.0:
-		if is_on_floor() and not sliding:
-			_start_slide()
+		lane = maxi(0, lane - 1) if delta.x < 0.0 else mini(2, lane + 1)
+	elif delta.y < -48.0 and is_on_floor() and not sliding:
+		velocity.y = JUMP_VELOCITY
+		visual.set_mode("jump")
+	elif delta.y > 48.0 and is_on_floor() and not sliding:
+		_start_slide()
 
 func _physics_process(delta: float) -> void:
 	if not alive:
@@ -60,11 +65,18 @@ func _physics_process(delta: float) -> void:
 	if Input.is_action_just_pressed("move_right"):
 		lane = mini(2, lane + 1)
 
+	magnet_time = maxf(0.0, magnet_time - delta)
+	shield_time = maxf(0.0, shield_time - delta)
+	boost_time = maxf(0.0, boost_time - delta)
+	forward_speed = base_speed * (1.45 if boost_time > 0.0 else 1.0)
+	if magnet_time > 0.0:
+		_attract_nearby_coins(delta)
+	_update_powerup_signal()
+
 	if not is_on_floor():
 		velocity.y -= GRAVITY * delta
 	elif velocity.y < 0.0:
 		velocity.y = 0.0
-
 	velocity.z = -forward_speed
 	global_position.x = move_toward(global_position.x, float(lane - 1) * LANE_WIDTH, LANE_SMOOTHING * delta)
 
@@ -73,7 +85,6 @@ func _physics_process(delta: float) -> void:
 		visual.set_mode("jump")
 	if Input.is_action_just_pressed("slide") and is_on_floor() and not sliding:
 		_start_slide()
-
 	if sliding:
 		slide_timer -= delta
 		if slide_timer <= 0.0:
@@ -85,6 +96,13 @@ func _physics_process(delta: float) -> void:
 	for index in get_slide_collision_count():
 		var collider := get_slide_collision(index).get_collider()
 		if collider and collider.is_in_group("hazards"):
+			if shield_charges > 0 or shield_time > 0.0:
+				if shield_charges > 0:
+					shield_charges -= 1
+				else:
+					shield_time = 0.0
+				powerup_changed.emit("shield_used", shield_time)
+				continue
 			alive = false
 			crashed.emit()
 			return
@@ -92,6 +110,34 @@ func _physics_process(delta: float) -> void:
 	if camera:
 		camera.position = Vector3(0, 5.4, 10.5)
 		camera.look_at(global_position + Vector3(0, 1.0, -6.0), Vector3.UP)
+
+func set_base_speed(value: float) -> void:
+	base_speed = clampf(value, 13.0, 25.0)
+
+func apply_powerup(kind: String) -> void:
+	match kind:
+		"magnet":
+			magnet_time = MAGNET_DURATION
+		"shield":
+			shield_time = SHIELD_DURATION
+			shield_charges = 1
+		"boost":
+			boost_time = BOOST_DURATION
+	powerup_changed.emit(kind, _powerup_seconds_left())
+
+func _powerup_seconds_left() -> float:
+	return maxf(magnet_time, maxf(shield_time, boost_time))
+
+func _update_powerup_signal() -> void:
+	pass
+
+func _attract_nearby_coins(delta: float) -> void:
+	for coin in get_tree().get_nodes_in_group("coins"):
+		if not is_instance_valid(coin) or coin.get("collected"):
+			continue
+		var distance_to_coin := global_position.distance_to(coin.global_position)
+		if distance_to_coin <= MAGNET_RADIUS:
+			coin.global_position = coin.global_position.move_toward(global_position + Vector3(0, 1.0, 0), 16.0 * delta)
 
 func _build_character() -> void:
 	body_shape = CollisionShape3D.new()
