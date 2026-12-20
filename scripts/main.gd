@@ -105,6 +105,7 @@ func _start_run(announce_to_room: bool = true, shared_seed: int = 0) -> void:
 	network_manager.set_local_skin(skin_id)
 	var skin: Dictionary = SaveData.SKINS.get(skin_id, SaveData.SKINS["runner"])
 	player.apply_skin(skin["jacket"], skin["accent"])
+	player.apply_character_style(skin_id)
 	player.coin_collected.connect(_on_coin_collected)
 	player.crashed.connect(_on_player_crashed)
 	player.powerup_changed.connect(_on_powerup_changed)
