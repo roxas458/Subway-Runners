@@ -47,6 +47,9 @@ This project is independent and does not contain Subway Surfers source code, cha
 - Original assets generated at runtime; no third-party character meshes or proprietary game assets
 
 ### Menus and progression
+- Redesigned main navigation with dedicated Start Run, Runners, Shop, Settings and Co-op sections
+- Runner collection page with equipped/locked states, wallet and personal-best summary
+- Responsive menu and modal layouts for narrow windows and smaller displays
 - Main menu with an animated 3D character preview
 - Four selectable runner looks with unlockable outfits
 - Coin wallet and in-game cosmetic shop
