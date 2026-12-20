@@ -4,7 +4,7 @@ An original 3D endless runner built as an independent game project, with coopera
 
 ## Project status
 
-**Current version:** 0.7.1 — Public Dedicated Server Deployment & Real Device Validation (deployment preparation)  
+**Current version:** 0.9.0 — Advanced Character Animation & World Visuals (development)  
 **Engine:** Godot 4.3  
 **Language:** GDScript  
 **Planned platforms:** Windows, Android, iOS
@@ -15,8 +15,12 @@ This project is independent and does not contain Subway Surfers source code, cha
 
 ### Gameplay
 - Three-lane runner movement with keyboard and touch swipe controls
-- Procedural low-poly runner and animated movement poses
-- Endless railway and generated city scenery
+- Procedural Skeleton3D runner rig with bone-driven run, jump, slide and fall poses
+- Four visual character identities with distinct outfit colors and accessories
+- Footstep dust particles
+- Endless railway, detailed city facades, roof equipment and generated station-side scenery
+- Animated decorative road traffic beside the tracks
+- Filmic lighting, soft atmospheric fog, glow and directional shadows
 - Multiple train obstacle variants and randomized obstacle patterns
 - Coin trails and collectible power-ups
 - Magnet, one-hit shield and temporary speed boost
@@ -80,7 +84,9 @@ The game creates its profile and settings file in the platform's Godot user-data
 - [x] 0.5.0 — Multiplayer Networking Foundation
 - [x] 0.6.0 — Cooperative Gameplay & Network Synchronization (initial implementation; device testing pending)
 - [x] 0.7.0 — Advanced Multiplayer & Online Infrastructure (authoritative simulation and Render directory deployed; four-client and simulated-latency CI passed)
-- [ ] 0.7.1 — Public Dedicated Server Deployment & Real Device Validation (Docker deployment package and CI container smoke test; public UDP host and physical-device tests pending)
+- [ ] 0.7.1 — Public Dedicated Server Deployment & Real Device Validation (public UDP host and physical-device tests pending)
+- [x] 0.8.0 — Complete Visual Overhaul & Character Reconstruction (procedural 3D city menu, improved runner model, detailed train/building geometry and redesigned HUD)
+- [ ] 0.9.0 — Advanced Character Animation & World Visuals (Skeleton3D rig, bone-driven animation poses, character identities, moving city traffic, lighting, particles and camera improvements; manual build and gameplay validation pending)
 
 ## Dedicated server
 
@@ -110,7 +116,7 @@ The directory uses an in-memory room registry. Render's free web service can sle
 
 ## Validation
 
-GitHub Actions checks Godot 4.3 project import, main-scene startup, dedicated-server startup, the matchmaking service API, and builds/starts the dedicated-server Docker container. It also launches four headless clients against one authoritative server, verifies session resume after a disconnect, and repeats the test with emulated 150 ms one-way latency, 30 ms jitter, and 1% packet loss. These are automated loopback tests, not real phones or public-internet tests. Public UDP connectivity and device-specific visual/touch behavior still require physical-device validation.
+The GitHub Actions workflow is manual-only (workflow_dispatch). Pushes and pull requests do not start automatic validation or Windows builds. No build was started for the 0.9.0 changes; run a manual Godot 4.3 import/export and gameplay check before treating this development milestone as validated. Previous multiplayer loopback checks are not a substitute for real-device or public-internet testing.
 
 ## License
 
