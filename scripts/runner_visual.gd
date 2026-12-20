@@ -2,6 +2,8 @@ extends Node3D
 ## Procedural low-poly runner driven by a real Skeleton3D and bone poses.
 
 var skeleton: Skeleton3D
+var motion_root: Node3D
+var animation_player: AnimationPlayer
 var run_time := 0.0
 var mode := "run"
 var jacket_material: StandardMaterial3D
@@ -25,7 +27,13 @@ func _process(delta: float) -> void:
 	var phase := run_time * 11.5
 	var swing := sin(phase) * 0.62
 	target_bone_rotations.clear()
+	if is_instance_valid(animation_player) and animation_player.current_animation != mode:
+		animation_player.play(mode)
 	match mode:
+		"idle":
+			_pose("head", Vector3(sin(run_time * 1.2) * 0.025, sin(run_time * 0.7) * 0.035, 0))
+			_pose("spine", Vector3(sin(run_time * 1.8) * 0.012, 0, 0))
+			dust_particles.emitting = false
 		"run":
 			_pose("left_thigh", Vector3(swing, 0, 0))
 			_pose("right_thigh", Vector3(-swing, 0, 0))
@@ -104,6 +112,14 @@ func _set_material_color(material: StandardMaterial3D, color: Color) -> void:
 		material.albedo_color = color
 
 func _build_model() -> void:
+	motion_root = Node3D.new()
+	motion_root.name = "MotionRoot"
+	add_child(motion_root)
+	animation_player = AnimationPlayer.new()
+	animation_player.name = "AnimationPlayer"
+	add_child(animation_player)
+	_create_animation_library()
+
 	jacket_material = _material(Color(0.06, 0.55, 0.82), 0.72)
 	dark_material = _material(Color(0.075, 0.09, 0.14), 0.82)
 	skin_material = _material(Color(0.78, 0.54, 0.38), 0.9)
@@ -113,7 +129,7 @@ func _build_model() -> void:
 
 	skeleton = Skeleton3D.new()
 	skeleton.name = "RunnerSkeleton"
-	add_child(skeleton)
+	motion_root.add_child(skeleton)
 	_add_bone("root", -1, Vector3.ZERO)
 	_add_bone("spine", 0, Vector3(0, 1.02, 0))
 	_add_bone("head", 1, Vector3(0, 0.68, 0))
@@ -141,6 +157,11 @@ func _build_model() -> void:
 	_attach_box("head", Vector3(0, -0.145, -0.27), Vector3(0.105, 0.018, 0.025), dark_material)
 	_attach_box("head", Vector3(-0.105, 0.075, -0.245), Vector3(0.12, 0.025, 0.045), dark_material)
 	_attach_box("head", Vector3(0.105, 0.075, -0.245), Vector3(0.12, 0.025, 0.045), dark_material)
+	_attach_sphere("head", Vector3(-0.30, -0.02, -0.005), Vector3(0.075, 0.11, 0.085), skin_material)
+	_attach_sphere("head", Vector3(0.30, -0.02, -0.005), Vector3(0.075, 0.11, 0.085), skin_material)
+	_attach_sphere("head", Vector3(0, -0.055, -0.315), Vector3(0.055, 0.045, 0.045), skin_material)
+	_attach_sphere("head", Vector3(0, 0.245, 0.015), Vector3(0.285, 0.16, 0.275), dark_material)
+	_attach_box("head", Vector3(0, 0.12, 0.245), Vector3(0.48, 0.09, 0.12), dark_material)
 	var neon_accessory := _accessory_container("neon")
 	_add_accessory_box(neon_accessory, Vector3(0, 0.02, -0.30), Vector3(0.62, 0.08, 0.08), _material(Color(0.08, 0.92, 1.0), 0.25))
 	var sunset_accessory := _accessory_container("sunset")
@@ -154,6 +175,9 @@ func _build_model() -> void:
 	_attach_box("spine", Vector3(0, 0.02, -0.215), Vector3(0.045, 0.38, 0.025), accent_material)
 	_attach_box("spine", Vector3(-0.12, 0.44, 0.20), Vector3(0.06, 0.18, 0.08), accent_material)
 	_attach_box("spine", Vector3(0.12, 0.44, 0.20), Vector3(0.06, 0.18, 0.08), accent_material)
+	_attach_box("spine", Vector3(-0.19, -0.22, -0.205), Vector3(0.12, 0.17, 0.045), dark_material)
+	_attach_box("spine", Vector3(0.19, -0.22, -0.205), Vector3(0.12, 0.17, 0.045), dark_material)
+	_attach_box("spine", Vector3(0, -0.38, -0.015), Vector3(0.52, 0.075, 0.32), accent_material)
 	_attach_box("spine", Vector3(-0.095, 0.12, -0.226), Vector3(0.018, 0.16, 0.018), trim_material)
 	_attach_box("spine", Vector3(0.095, 0.12, -0.226), Vector3(0.018, 0.16, 0.018), trim_material)
 
@@ -165,6 +189,8 @@ func _build_model() -> void:
 	_attach_sphere("right_forearm", Vector3(0, -0.45, -0.015), Vector3(0.115, 0.12, 0.12), skin_material)
 	_attach_box("left_forearm", Vector3(0, -0.34, 0), Vector3(0.22, 0.10, 0.22), accent_material)
 	_attach_box("right_forearm", Vector3(0, -0.34, 0), Vector3(0.22, 0.10, 0.22), accent_material)
+	_attach_sphere("left_forearm", Vector3(0, -0.47, -0.015), Vector3(0.13, 0.09, 0.13), dark_material)
+	_attach_sphere("right_forearm", Vector3(0, -0.47, -0.015), Vector3(0.13, 0.09, 0.13), dark_material)
 
 	_attach_capsule("left_thigh", Vector3(0, -0.22, 0), 0.13, 0.50, dark_material)
 	_attach_capsule("left_shin", Vector3(0, -0.22, 0), 0.105, 0.48, dark_material)
@@ -199,7 +225,30 @@ func _build_model() -> void:
 	dust_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	dust_mesh.material = dust_material
 	dust_particles.mesh = dust_mesh
-	add_child(dust_particles)
+	motion_root.add_child(dust_particles)
+	animation_player.play("run")
+
+func _create_animation_library() -> void:
+	var library := AnimationLibrary.new()
+	_add_motion_animation(library, "idle", true, [[0.0, Vector3.ZERO, Vector3.ZERO], [0.8, Vector3(0, 0.025, 0), Vector3(0, 0.012, 0)], [1.6, Vector3.ZERO, Vector3.ZERO]])
+	_add_motion_animation(library, "run", true, [[0.0, Vector3.ZERO, Vector3(0.035, 0, 0)], [0.22, Vector3(0, 0.055, 0), Vector3(0.045, 0, 0)], [0.44, Vector3.ZERO, Vector3(0.035, 0, 0)]])
+	_add_motion_animation(library, "jump", false, [[0.0, Vector3.ZERO, Vector3.ZERO], [0.18, Vector3(0, 0.10, 0), Vector3(-0.08, 0, 0)], [0.52, Vector3(0, 0.14, 0), Vector3(-0.04, 0, 0)], [0.85, Vector3.ZERO, Vector3.ZERO]])
+	_add_motion_animation(library, "slide", false, [[0.0, Vector3.ZERO, Vector3.ZERO], [0.16, Vector3(0, -0.10, 0), Vector3(0.12, 0, 0)], [0.78, Vector3(0, -0.10, 0), Vector3(0.12, 0, 0)]])
+	_add_motion_animation(library, "fall", false, [[0.0, Vector3.ZERO, Vector3.ZERO], [0.22, Vector3(0, -0.08, 0), Vector3(0.25, 0, 0.18)], [0.9, Vector3(0, -0.16, 0), Vector3(0.55, 0, 0.45)]])
+	animation_player.add_animation_library("", library)
+
+func _add_motion_animation(library: AnimationLibrary, animation_name: String, looping: bool, keys: Array) -> void:
+	var animation := Animation.new()
+	animation.length = float(keys[keys.size() - 1][0])
+	animation.loop_mode = Animation.LOOP_LINEAR if looping else Animation.LOOP_NONE
+	var position_track := animation.add_track(Animation.TYPE_VALUE)
+	animation.track_set_path(position_track, NodePath("MotionRoot:position"))
+	var rotation_track := animation.add_track(Animation.TYPE_VALUE)
+	animation.track_set_path(rotation_track, NodePath("MotionRoot:rotation"))
+	for key in keys:
+		animation.track_insert_key(position_track, float(key[0]), key[1])
+		animation.track_insert_key(rotation_track, float(key[0]), key[2])
+	library.add_animation(animation_name, animation)
 
 func _add_bone(bone_name: String, parent_index: int, origin: Vector3) -> void:
 	var index := skeleton.get_bone_count()
@@ -231,8 +280,8 @@ func _add_accessory_sphere(parent: Node3D, at: Vector3, dimensions: Vector3, mat
 	var mesh := SphereMesh.new()
 	mesh.radius = 0.5
 	mesh.height = 1.0
-	mesh.radial_segments = 12
-	mesh.rings = 6
+	mesh.radial_segments = 20
+	mesh.rings = 10
 	var part := MeshInstance3D.new()
 	part.mesh = mesh
 	part.position = at
@@ -252,8 +301,8 @@ func _attach_sphere(bone_name: String, at: Vector3, dimensions: Vector3, materia
 	var mesh := SphereMesh.new()
 	mesh.radius = 0.5
 	mesh.height = 1.0
-	mesh.radial_segments = 16
-	mesh.rings = 8
+	mesh.radial_segments = 24
+	mesh.rings = 16
 	var attachment := _attachment(bone_name)
 	var part := MeshInstance3D.new()
 	part.mesh = mesh
