@@ -244,6 +244,8 @@ func _apply_settings(music_enabled: bool, sound_enabled: bool, quality: String) 
 				world_environment.glow_enabled = true
 			if is_instance_valid(sun_light):
 				sun_light.shadow_enabled = true
+	if is_instance_valid(world_simulation):
+		world_simulation.set_quality(quality)
 
 func _host_room(port: int) -> void:
 	network_manager.set_local_skin(str(save_data.get_selected_skin()))
