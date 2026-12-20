@@ -127,7 +127,9 @@ The game creates its profile and settings file in the platform's Godot user-data
 - [x] 0.8.0 — Complete Visual Overhaul & Character Reconstruction (procedural 3D city menu, improved runner model, detailed train/building geometry and redesigned HUD)
 - [x] 0.9.0 — Advanced Character Animation & World Visuals (procedural Skeleton3D runner with blended poses and outfit variants, three station layouts, visible train interiors, animated passing trains and scalable rendering presets; manual gameplay validation pending)
 - [x] 0.9.1 — Full Character Models & Animation System (modular original runner meshes, Skeleton3D rig, AnimationPlayer state clips, four layered outfits and remote-runner outfit synchronization; further visual refinement continues in 0.10.0)
-- [ ] 0.10.0 — Character Asset Upgrade (four distinct procedural character silhouettes, individual hair and outfit geometry, per-character body proportions, noise-based fabric materials, 20 style-specific animation clips and remote co-op appearance parity; manual Godot validation and final visual review pending)
+- [x] 0.10.0 — Character Asset Upgrade (four distinct procedural character silhouettes, individual hair and outfit geometry, per-character body proportions, noise-based fabric materials, 20 style-specific animation clips and remote co-op appearance parity; manual Godot validation pending)
+- [x] 0.11.0 — Advanced Gameplay Validation & Multiplayer Physics (server-authoritative movement input, jump/slide snapshots, obstacle collision handling and physics regression smoke test; runtime validation pending)
+- [ ] 0.12.0 — Advanced World Generation & Gameplay Systems (seeded modular segments, obstacle/train/event catalogs, dynamic difficulty and deterministic generation regression test; Godot CI validation pending)
 
 ## Dedicated server
 
@@ -157,7 +159,7 @@ The directory uses an in-memory room registry. Render's free web service can sle
 
 ## Validation
 
-The GitHub Actions workflow is manual-only (`workflow_dispatch`). Repository pushes do not start automatic validation or Windows builds. The workflow now includes a headless character-rig, animation and outfit smoke test. No build was started for the 0.9.1 changes; run the manual workflow and a visual gameplay check before treating this development milestone as validated. Previous multiplayer loopback checks are not a substitute for real-device or public-internet testing.
+The GitHub Actions workflow is manual-only (`workflow_dispatch`). Repository pushes do not start automatic validation or Windows builds. The workflow includes headless character, deterministic world-generation, dedicated-server and four-client multiplayer checks. The 0.12.0 world-generation smoke test is included but has not yet been executed in this update. Manual Godot gameplay checks and real-device/public-internet testing remain necessary.
 
 ## License
 
