@@ -127,7 +127,7 @@ The directory uses an in-memory room registry. Render's free web service can sle
 
 ## Validation
 
-The GitHub Actions workflow is manual-only (workflow_dispatch). Pushes and pull requests do not start automatic validation or Windows builds. The workflow now includes a headless character-rig, animation and outfit smoke test. No build was started for the 0.9.1 changes; run the manual workflow and a visual gameplay check before treating this development milestone as validated. Previous multiplayer loopback checks are not a substitute for real-device or public-internet testing.
+The GitHub Actions workflow is runs on main-branch pushes and can also be started manually (workflow_dispatch). Pull requests do not start automatic validation. The workflow now includes a headless character-rig, animation and outfit smoke test. No build was started for the 0.9.1 changes; run the manual workflow and a visual gameplay check before treating this development milestone as validated. Previous multiplayer loopback checks are not a substitute for real-device or public-internet testing.
 
 ## License
 
