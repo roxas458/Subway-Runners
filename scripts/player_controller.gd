@@ -183,6 +183,10 @@ func apply_skin(jacket_color: Color, accent_color: Color) -> void:
 	if is_instance_valid(visual):
 		visual.apply_skin(jacket_color, accent_color)
 
+func apply_character_style(style_id: String) -> void:
+	if is_instance_valid(visual) and visual.has_method("apply_character_style"):
+		visual.apply_character_style(style_id)
+
 func set_base_speed(value: float) -> void:
 	base_speed = clampf(value, 13.0, 25.0)
 
