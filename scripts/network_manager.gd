@@ -42,6 +42,8 @@ var directory_request: HTTPRequest
 var directory_url := ""
 var pending_room_code := ""
 var current_world_seed := 0
+var run_in_progress := false
+var restore_ready_on_connect := false
 var local_ready := false
 var lobby_all_ready := false
 var current_lobby_roster := ""
@@ -259,6 +261,7 @@ func _process(delta: float) -> void:
 func start_shared_run(world_seed: int) -> void:
 	if not is_host or not can_start_run():
 		return
+	run_in_progress = true
 	current_world_seed = world_seed
 	claimed_coins.clear()
 	claimed_powerups.clear()
@@ -370,6 +373,7 @@ func _schedule_reconnect(reason: String) -> void:
 	room_active = false
 	is_host = false
 	local_peer_id = 0
+	restore_ready_on_connect = local_ready
 	reconnecting = true
 	reconnect_timer = RECONNECT_DELAY
 	for child in remote_root.get_children():
@@ -399,6 +403,9 @@ func server_register_player(skin_id: String) -> void:
 		return
 	var sender_id := multiplayer.get_remote_sender_id()
 	if sender_id <= 1 or not multiplayer.get_peers().has(sender_id):
+		return
+	if run_in_progress:
+		rpc_id(sender_id, "client_join_rejected", "This match is already in progress.")
 		return
 	ready_states[sender_id] = false
 	rpc_id(sender_id, "client_spawn_remote", 1, local_skin)
@@ -446,6 +453,9 @@ func client_lobby_state(ready_ids: PackedInt32Array, total_players: int, roster_
 	lobby_all_ready = can_start
 	current_lobby_roster = roster_text
 	lobby_state_changed.emit(summary, can_start, roster_text)
+	if restore_ready_on_connect and local_ready:
+		restore_ready_on_connect = false
+		rpc_id(1, "server_set_ready", true)
 
 @rpc("any_peer", "call_remote", "unreliable")
 func server_receive_state(position: Vector3, yaw: float) -> void:
@@ -637,4 +647,10 @@ func client_start_run(world_seed: int) -> void:
 
 @rpc("authority", "call_remote", "reliable")
 func client_end_run(host_distance: int) -> void:
+	run_in_progress = false
 	run_ended.emit(host_distance)
+
+@rpc("authority", "call_remote", "reliable")
+func client_join_rejected(message: String) -> void:
+	disconnect_room()
+	connection_failed.emit(message)
