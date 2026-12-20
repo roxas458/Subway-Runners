@@ -166,6 +166,10 @@ func _create_track_objects(segment: Node3D) -> void:
 		var pickup := Powerup.new()
 		var types := ["magnet", "shield", "boost"]
 		pickup.configure(types[rng.randi_range(0, types.size() - 1)])
+		pickup.network_id = "%d-%d" % [segment_index, 0]
 		var pickup_lane := rng.randi_range(0, 2)
 		pickup.position = Vector3((pickup_lane - 1) * LANE_WIDTH, 1.35, -rng.randf_range(14.0, 29.0))
 		segment.add_child(pickup)
+		var managers := get_tree().get_nodes_in_group("network_manager")
+		if not managers.is_empty() and managers[0].is_powerup_claimed(pickup.network_id):
+			pickup.queue_free()
