@@ -127,10 +127,7 @@ func apply_authoritative_state(position: Vector3, authoritative_velocity: Vector
 	lane = clampi(authoritative_lane, 0, 2)
 	forward_speed = speed
 	sliding = is_sliding
-	magnet_time = seconds_left if powerup == "magnet" else 0.0
-	shield_time = seconds_left if powerup == "shield" else 0.0
-	boost_time = seconds_left if powerup == "boost" else 0.0
-	displayed_powerup = powerup
+	powerup_system.apply_authoritative_state(powerup, seconds_left)
 	if is_instance_valid(visual):
 		visual.set_mode(animation)
 	_update_camera()
