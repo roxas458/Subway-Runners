@@ -266,10 +266,10 @@ func _build_preview(parent: GridContainer) -> void:
 	var world := Node3D.new()
 	viewport.add_child(world)
 	var camera := Camera3D.new()
-	camera.position = Vector3(0, 1.45, 4.2)
-	camera.fov = 42.0
+	camera.position = Vector3(0, 1.42, -5.8)
+	camera.fov = 34.0
 	world.add_child(camera)
-	camera.look_at(Vector3(0, 1.0, 0), Vector3.UP)
+	camera.look_at(Vector3(0, 1.12, 0), Vector3.UP)
 	var key_light := DirectionalLight3D.new()
 	key_light.rotation_degrees = Vector3(-28, -25, 0)
 	key_light.light_energy = 1.5
