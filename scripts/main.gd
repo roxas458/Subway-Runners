@@ -33,6 +33,7 @@ func _ready() -> void:
 	add_child(sound_manager)
 	network_manager = NetworkManager.new()
 	add_child(network_manager)
+	network_manager.set_local_skin(str(save_data.get_selected_skin()))
 	network_manager.connection_status_changed.connect(_on_network_status_changed)
 	network_manager.peer_count_changed.connect(_on_peer_count_changed)
 	network_manager.connection_failed.connect(_on_network_connection_failed)
@@ -67,7 +68,7 @@ func _process(delta: float) -> void:
 	track.update_ahead(player.global_position.z)
 
 func _start_run(announce_to_room: bool = true) -> void:
-	if announce_to_room and network_manager.is_connected and not network_manager.is_host:
+	if announce_to_room and network_manager.room_active and not network_manager.is_host:
 		menu_ui.set_network_status("Waiting for the room host to start the run.")
 		return
 	if is_instance_valid(gameplay_root):
@@ -162,6 +163,7 @@ func _apply_settings(music_enabled: bool, sound_enabled: bool, quality: String) 
 			get_viewport().msaa_3d = Viewport.MSAA_2X
 
 func _host_room(port: int) -> void:
+	network_manager.set_local_skin(str(save_data.get_selected_skin()))
 	var error: Error = network_manager.host_room(port)
 	if error == OK:
 		menu_ui.set_network_status("Room hosted · waiting for friends", network_manager.get_invite_code())
@@ -169,6 +171,7 @@ func _host_room(port: int) -> void:
 		menu_ui.set_network_status("Could not host room (error %d)." % error)
 
 func _join_room(address: String, port: int) -> void:
+	network_manager.set_local_skin(str(save_data.get_selected_skin()))
 	var error: Error = network_manager.join_room(address, port)
 	if error != OK:
 		menu_ui.set_network_status("Could not join room (error %d)." % error)
