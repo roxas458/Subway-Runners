@@ -4,13 +4,14 @@ extends Node3D
 var speed := 8.0
 var _time := 0.0
 var train_variant := 0
+const TrainCatalog = preload("res://scripts/gameplay/train_catalog.gd")
 
 func configure(seed_value: int, side: float, variant: int = 0) -> void:
 	train_variant = clampi(variant, 0, 2)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed_value
-	var speed_ranges := [Vector2(7.0, 9.0), Vector2(10.0, 13.0), Vector2(8.0, 10.0)]
-	speed = rng.randf_range(speed_ranges[train_variant].x, speed_ranges[train_variant].y)
+	var profile: Dictionary = TrainCatalog.get_passing_variant(train_variant)
+	speed = rng.randf_range(float(profile["speed_min"]), float(profile["speed_max"]))
 	position = Vector3(side * 7.35, 0.0, -35.0)
 	_build_train(rng, side, train_variant)
 
@@ -20,8 +21,8 @@ func _process(delta: float) -> void:
 	position.y = sin(_time * 2.2) * 0.018
 
 func _build_train(rng: RandomNumberGenerator, side: float, variant: int) -> void:
-	var colors := [Color(0.10, 0.36, 0.56), Color(0.52, 0.19, 0.14), Color(0.12, 0.40, 0.32)]
-	var body := _material(colors[variant], 0.36, 0.28)
+	var profile: Dictionary = TrainCatalog.get_passing_variant(variant)
+	var body := _material(profile["body_color"], 0.36, 0.28)
 	var dark := _material(Color(0.045, 0.065, 0.085), 0.42, 0.38)
 	var glass := _material(Color(0.08, 0.22, 0.30), 0.16, 0.48)
 	var interior := _material(Color(0.78, 0.55, 0.30), 0.82, 0.0)
@@ -91,7 +92,7 @@ func pool_activate() -> void:
 func reset_for_reuse(seed_value: int, side: float) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed_value
-	var speed_ranges := [Vector2(7.0, 9.0), Vector2(10.0, 13.0), Vector2(8.0, 10.0)]
-	speed = rng.randf_range(speed_ranges[train_variant].x, speed_ranges[train_variant].y)
+	var profile: Dictionary = TrainCatalog.get_passing_variant(train_variant)
+	speed = rng.randf_range(float(profile["speed_min"]), float(profile["speed_max"]))
 	position = Vector3(side * 7.35, 0.0, -35.0)
 	_time = 0.0
