@@ -146,6 +146,8 @@ func _on_run_results_changed(results: Dictionary) -> void:
 		var result: Dictionary = results[peer_id]
 		rows.append("PLAYER %s · %d m · %d coins" % [str(peer_id), int(result.get("distance", 0)), int(result.get("coins", 0))])
 	print("CO-OP RESULTS\n" + "\n".join(rows))
+	if is_instance_valid(menu_ui):
+		menu_ui.set_coop_results(results)
 
 func _on_shared_coin_claimed(_coin_id: String, collector_id: int) -> void:
 	if collector_id != network_manager.local_peer_id:
@@ -180,7 +182,7 @@ func _on_player_crashed() -> void:
 	best_distance = save_data.get_best_distance()
 	hud.set_values(final_distance, coins, best_distance)
 	hud.show_game_over(final_distance, best_distance)
-	menu_ui.show_results(final_distance, coins, best_distance, save_data.get_coins())
+	menu_ui.show_results(final_distance, coins, best_distance, save_data.get_coins(), network_manager.player_results)
 
 func _apply_settings(music_enabled: bool, sound_enabled: bool, quality: String) -> void:
 	if is_instance_valid(music_player):
