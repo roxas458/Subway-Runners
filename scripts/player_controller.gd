@@ -129,6 +129,7 @@ func _physics_process(delta: float) -> void:
 					collider.queue_free()
 				continue
 			alive = false
+			visual.set_mode("fall")
 			crashed.emit()
 			return
 
@@ -136,8 +137,11 @@ func _physics_process(delta: float) -> void:
 
 func _update_camera() -> void:
 	if camera:
-		camera.position = Vector3(0, 5.4, 10.5)
-		camera.look_at(global_position + Vector3(0, 1.0, -6.0), Vector3.UP)
+		var target_position := Vector3(0, 5.15, 11.2)
+		camera.position = camera.position.lerp(target_position, 0.12)
+		var look_target := global_position + Vector3(0, 1.05, -7.0)
+		camera.look_at(look_target, Vector3.UP)
+		camera.fov = lerpf(camera.fov, 68.0 + minf(forward_speed - 13.0, 7.0) * 0.65, 0.08)
 
 func consume_network_input() -> Dictionary:
 	var input_state := {
@@ -236,8 +240,8 @@ func _build_camera() -> void:
 	camera.current = true
 	camera.fov = 70.0
 	add_child(camera)
-	camera.position = Vector3(0, 5.4, 10.5)
-	camera.look_at(global_position + Vector3(0, 1.0, -6.0), Vector3.UP)
+	camera.position = Vector3(0, 5.15, 11.2)
+	camera.look_at(global_position + Vector3(0, 1.05, -7.0), Vector3.UP)
 
 func _start_slide() -> void:
 	sliding = true
