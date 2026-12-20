@@ -43,6 +43,8 @@ func _ready() -> void:
 	network_manager.connection_failed.connect(_on_network_connection_failed)
 	network_manager.run_started.connect(_on_shared_run_started)
 	network_manager.run_ended.connect(_on_shared_run_ended)
+	network_manager.authoritative_state_received.connect(_on_authoritative_state_received)
+	network_manager.local_runner_crashed.connect(_on_authoritative_runner_crashed)
 	menu_ui = MenuUI.new()
 	add_child(menu_ui)
 	menu_ui.setup(save_data)
@@ -67,9 +69,10 @@ func _process(delta: float) -> void:
 		return
 	if not is_instance_valid(player):
 		return
-	distance += player.forward_speed * delta
-	var speed_level := 13.0 + minf(distance / 180.0, 7.0)
-	player.set_base_speed(speed_level)
+	if not network_manager.dedicated_server:
+		distance += player.forward_speed * delta
+		var speed_level := 13.0 + minf(distance / 180.0, 7.0)
+		player.set_base_speed(speed_level)
 	hud.set_values(int(distance), coins, best_distance)
 	track.update_ahead(player.global_position.z)
 
@@ -95,6 +98,7 @@ func _start_run(announce_to_room: bool = true, shared_seed: int = 0) -> void:
 	track.world_seed = world_seed
 	gameplay_root.add_child(track)
 	player = PlayerController.new()
+	player.set("network_authoritative", network_manager.dedicated_server)
 	player.position = Vector3(0, 0.05, -2)
 	gameplay_root.add_child(player)
 	var skin_id: String = str(save_data.get_selected_skin())
@@ -169,6 +173,17 @@ func _on_powerup_changed(kind: String, seconds_left: float) -> void:
 	if kind in ["magnet", "shield", "boost"]:
 		sound_manager.play_effect("powerup")
 
+func _on_authoritative_state_received(server_distance: int, server_coins: int) -> void:
+	distance = float(server_distance)
+	coins = server_coins
+	if is_instance_valid(hud):
+		hud.set_values(server_distance, coins, best_distance)
+
+func _on_authoritative_runner_crashed() -> void:
+	if is_instance_valid(player):
+		player.alive = false
+		_on_player_crashed()
+
 func _on_player_crashed() -> void:
 	if game_over:
 		return
@@ -235,12 +250,12 @@ func _on_shared_run_ended(host_distance: int) -> void:
 		return
 	game_over = true
 	player.alive = false
-	var final_distance := maxi(0, host_distance)
-	network_manager.submit_run_result(int(distance), coins)
+	var final_distance := int(distance) if network_manager.dedicated_server else maxi(0, host_distance)
+	network_manager.submit_run_result(final_distance, coins)
 	save_data.save_run(final_distance, coins)
 	best_distance = save_data.get_best_distance()
 	hud.set_values(final_distance, coins, best_distance)
-	menu_ui.show_results(final_distance, coins, best_distance, save_data.get_coins())
+	menu_ui.show_results(final_distance, coins, best_distance, save_data.get_coins(), network_manager.player_results)
 
 func _on_ready_requested(value: bool) -> void:
 	network_manager.set_local_ready(value)
