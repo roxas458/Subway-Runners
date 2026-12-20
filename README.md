@@ -86,7 +86,7 @@ This project is independent and does not contain Subway Surfers source code, cha
 
 ## Architecture
 
-The project now includes dedicated `RunnerInput`, `CoinSystem` and `PowerUpSystem` gameplay modules, plus a `GameSession` module that owns run startup and teardown, player/world/HUD creation, score progression and per-frame gameplay updates. `main.gd` remains the composition root and delegates run lifecycle to the session. The project is migrating to a modular architecture with a core event bus, weak-reference service registry, and separate gameplay, world, presentation, profile, audio and online responsibilities. See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for module boundaries, dependency rules and the staged migration plan. Existing resource paths are preserved during the migration.
+The project now includes dedicated `RunnerInput`, `RunnerMovement`, `CollisionSystem`, `CoinSystem`, `PowerUpSystem` and `PowerUpCatalog` gameplay modules, plus a `GameSession` module that owns run startup and teardown, player/world/HUD creation, score progression and per-frame gameplay updates. `main.gd` remains the composition root and delegates run lifecycle to the session. The project is migrating to a modular architecture with a core event bus, weak-reference service registry, and separate gameplay, world, presentation, profile, audio and online responsibilities. See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for module boundaries, dependency rules and the staged migration plan. Existing resource paths are preserved during the migration.
 
 ## Run locally
 
