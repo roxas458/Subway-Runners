@@ -1,36 +1,42 @@
 # Subway Runners
 
-An original 3D endless runner designed with cooperative multiplayer in mind.
+An original 3D endless runner built as an independent game project, with cooperative multiplayer planned.
 
 ## Project status
 
-**Current version:** 0.3.0 — Advanced Gameplay & World Generation  
-**Engine:** Godot 4.3+  
+**Current version:** 0.4.0 — Main Menu, Character Customization & Progression  
+**Engine:** Godot 4.3  
 **Language:** GDScript  
 **Planned platforms:** Windows, Android, iOS
 
-This is an independent game project. It does not contain Subway Surfers source code, characters, artwork, audio, or other proprietary assets.
+This project is independent and does not contain Subway Surfers source code, characters, artwork, audio, or other proprietary assets.
 
-## Gameplay features
+## Current features
 
-- Three-lane runner movement
-- Procedural low-poly runner character and movement poses
-- Keyboard controls and mobile swipe gestures
-- Endless railway with changing track color palettes
-- Procedural city blocks, streetlights and batched building windows
-- Multiple train obstacle color variants
-- Variable obstacle layouts and coin trails
-- Collectible power-ups:
-  - **Magnet:** attracts nearby coins for a limited time
-  - **Shield:** absorbs one collision
-  - **Speed Boost:** temporarily increases running speed
-- Progressive difficulty and increasing running speed
-- Persistent best-distance record
-- Distance, coin, record and power-up HUD
+### Gameplay
+- Three-lane runner movement with keyboard and touch swipe controls
+- Procedural low-poly runner and animated movement poses
+- Endless railway and generated city scenery
+- Multiple train obstacle variants and randomized obstacle patterns
+- Coin trails and collectible power-ups
+- Magnet, one-hit shield and temporary speed boost
+- Progressive difficulty and persistent distance record
+
+### Menus and progression
+- Main menu with an animated 3D character preview
+- Four selectable runner looks with unlockable outfits
+- Coin wallet and in-game cosmetic shop
+- Persistent profile, unlocked outfits and personal best
+- End-of-run results screen with distance and rewards
+- Music, sound-effects and graphics-quality settings
+- Original procedural background music and generated UI/gameplay sound effects
+- Cooperative mode preview for planned 2–4 player sessions
 
 ## Run locally
 
-Open this repository folder in Godot 4.3 or newer and run the project. Main scene: `res://scenes/main.tscn`.
+Open this repository folder in Godot 4.3 and run the project. Main scene: \`res://scenes/main.tscn\`.
+
+The game creates its profile and settings file in the platform's Godot user-data directory.
 
 ## Controls
 
@@ -39,7 +45,7 @@ Open this repository folder in Godot 4.3 or newer and run the project. Main scen
 - **D / Right Arrow:** move right
 - **Space / Up Arrow:** jump
 - **S / Down Arrow:** slide
-- **R:** restart after game over
+- **R:** legacy restart action (the current results screen provides replay)
 
 **Touch**
 - Swipe left/right to change lanes
@@ -51,13 +57,13 @@ Open this repository folder in Godot 4.3 or newer and run the project. Main scen
 - [x] 0.1.0 — Core Architecture & 3D Runner Foundation
 - [x] 0.2.0 — Advanced 3D Character & Environment
 - [x] 0.3.0 — Advanced Gameplay & World Generation
-- [ ] 0.4.0 — Menus, Settings, Audio & Progression
+- [x] 0.4.0 — Main Menu, Character Customization & Progression
 - [ ] 0.5.0 — Multiplayer Networking Foundation
 - [ ] 0.6.0 — Cooperative Sessions & Friend Lobbies
 
-## Validation status
+## Validation
 
-Source files have been committed to the repository. A Godot editor/runtime validation and playable export have not yet been run in this environment.
+A GitHub Actions workflow runs Godot headless project import and main-scene startup checks on pushes and pull requests. The current source changes still require a successful workflow run and in-game testing before this version can be called a verified release.
 
 ## License
 
