@@ -292,6 +292,9 @@ func _build_character_variants() -> void:
 	_add_accessory_box(runner_hair, Vector3(0, 0.22, -0.22), Vector3(0.40, 0.10, 0.16), _material(Color(0.10, 0.075, 0.06), 0.9))
 
 	var neon_hair := style_accessories["neon"]
+	_add_accessory_box(neon_hair, Vector3(0, -0.035, -0.325), Vector3(0.60, 0.075, 0.045), _material(Color(0.05, 0.85, 0.98), 0.28))
+	_add_accessory_box(neon_hair, Vector3(-0.13, -0.035, -0.352), Vector3(0.19, 0.10, 0.025), _material(Color(0.10, 0.20, 0.30, 0.72), 0.18))
+	_add_accessory_box(neon_hair, Vector3(0.13, -0.035, -0.352), Vector3(0.19, 0.10, 0.025), _material(Color(0.10, 0.20, 0.30, 0.72), 0.18))
 	var neon_hair_material := _material(Color(0.10, 0.12, 0.20), 0.68)
 	_add_accessory_sphere(neon_hair, Vector3(0, 0.30, 0.02), Vector3(0.30, 0.19, 0.29), neon_hair_material)
 	for spike_index in range(5):
@@ -305,11 +308,15 @@ func _build_character_variants() -> void:
 		neon_hair.add_child(spike)
 
 	var sunset_hair := style_accessories["sunset"]
+	_add_accessory_box(sunset_hair, Vector3(0, -0.15, -0.30), Vector3(0.43, 0.12, 0.035), _material(Color(0.82, 0.24, 0.12), 0.94))
+	_add_accessory_box(sunset_hair, Vector3(0, -0.205, -0.305), Vector3(0.20, 0.025, 0.018), _material(Color(0.96, 0.78, 0.42), 0.7))
 	_add_accessory_sphere(sunset_hair, Vector3(0, 0.29, 0.03), Vector3(0.29, 0.16, 0.28), _material(Color(0.28, 0.10, 0.055), 0.9))
 	_add_accessory_box(sunset_hair, Vector3(0, 0.22, -0.29), Vector3(0.48, 0.07, 0.30), _material(Color(0.92, 0.25, 0.10), 0.7))
 	_add_accessory_sphere(sunset_hair, Vector3(0.22, 0.02, 0.08), Vector3(0.12, 0.28, 0.12), _material(Color(0.34, 0.12, 0.06), 0.9))
 
 	var forest_hair := style_accessories["forest"]
+	_add_accessory_box(forest_hair, Vector3(0, -0.19, -0.30), Vector3(0.48, 0.10, 0.06), _material(Color(0.16, 0.28, 0.18), 0.98))
+	_add_accessory_box(forest_hair, Vector3(0, -0.24, -0.305), Vector3(0.24, 0.025, 0.02), _material(Color(0.58, 0.65, 0.36), 0.88))
 	_add_accessory_sphere(forest_hair, Vector3(0, 0.25, 0.12), Vector3(0.37, 0.37, 0.34), _material(Color(0.13, 0.25, 0.18), 0.96))
 	_add_accessory_box(forest_hair, Vector3(0, 0.15, -0.26), Vector3(0.58, 0.16, 0.16), _material(Color(0.20, 0.38, 0.23), 0.92))
 	_add_accessory_box(forest_hair, Vector3(0, 0.04, 0.26), Vector3(0.42, 0.28, 0.10), _material(Color(0.11, 0.20, 0.15), 0.98))
