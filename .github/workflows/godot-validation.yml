@@ -32,7 +32,10 @@ jobs:
           fi
 
       - name: Check matchmaking service
-        run: node --check online-service/server.js
+        run: |
+          cd online-service
+          npm run check
+          npm test
 
       - name: Launch dedicated ENet server headlessly
         shell: bash
