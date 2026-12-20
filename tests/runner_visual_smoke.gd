@@ -34,7 +34,10 @@ func _run() -> void:
 		if animation_player.current_animation != mode:
 			_fail("AnimationPlayer did not switch to state: " + mode)
 			return
-	print("RUNNER_VISUAL_SMOKE_OK bones=%d animations=5 outfits=4" % skeleton.get_bone_count())
+	var bone_count := skeleton.get_bone_count()
+	visual.queue_free()
+	await process_frame
+	print("RUNNER_VISUAL_SMOKE_OK bones=%d animations=5 outfits=4" % bone_count)
 	quit(0)
 
 func _fail(message: String) -> void:
