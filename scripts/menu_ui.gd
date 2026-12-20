@@ -54,16 +54,16 @@ func _build_interface() -> void:
 	var root := Control.new()
 	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(root)
-	var background := ColorRect.new()
-	background.color = Color(0.025, 0.055, 0.11, 1.0)
-	background.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	root.add_child(background)
-	_add_glow(root, Vector2(0.08, 0.18), Vector2(0.28, 0.48), Color(0.04, 0.32, 0.52, 0.35))
-	_add_glow(root, Vector2(0.70, 0.58), Vector2(0.26, 0.40), Color(0.34, 0.12, 0.48, 0.28))
-
 	menu_root = Control.new()
 	menu_root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	root.add_child(menu_root)
+
+	var background := ColorRect.new()
+	background.color = Color(0.025, 0.055, 0.11, 1.0)
+	background.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	menu_root.add_child(background)
+	_add_glow(menu_root, Vector2(0.08, 0.18), Vector2(0.28, 0.48), Color(0.04, 0.32, 0.52, 0.35))
+	_add_glow(menu_root, Vector2(0.70, 0.58), Vector2(0.26, 0.40), Color(0.34, 0.12, 0.48, 0.28))
 	main_frame = PanelContainer.new()
 	var frame := main_frame
 	frame.anchor_left = 0.5
@@ -453,7 +453,7 @@ func show_results(distance: int, earned: int, best: int, total_coins: int, coop_
 	column.alignment = BoxContainer.ALIGNMENT_CENTER
 	column.add_theme_constant_override("separation", 16)
 	margin.add_child(column)
-	column.add_child(_label("RUN COMPLETE", 30, Color.WHITE))
+	column.add_child(_label("RUN OVER", 30, Color.WHITE))
 	column.add_child(_label("%d m" % distance, 42, Color(0.35, 0.82, 1.0)))
 	column.add_child(_label("COINS EARNED   +%d" % earned, 20, Color(1.0, 0.78, 0.24)))
 	column.add_child(_label("PERSONAL BEST   %d m" % best, 16, Color(0.68, 0.82, 0.94)))
