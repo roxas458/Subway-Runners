@@ -341,6 +341,7 @@ func _apply_coin_claim(coin_id: String, collector_id: int) -> void:
 
 @rpc("authority", "call_remote", "reliable")
 func client_coin_claimed(coin_id: String, collector_id: int) -> void:
+	claimed_coins[coin_id] = collector_id
 	_apply_coin_claim(coin_id, collector_id)
 
 @rpc("any_peer", "call_remote", "reliable")
