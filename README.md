@@ -4,7 +4,7 @@ An original 3D endless runner built as an independent game project, with coopera
 
 ## Project status
 
-**Current version:** 0.9.0 — Advanced Character Animation & World Visuals (development)  
+**Current version:** 0.9.1 — Full Character Models & Animation System (development)  
 **Engine:** Godot 4.3  
 **Language:** GDScript  
 **Planned platforms:** Windows, Android, iOS
@@ -15,8 +15,12 @@ This project is independent and does not contain Subway Surfers source code, cha
 
 ### Gameplay
 - Three-lane runner movement with keyboard and touch swipe controls
-- Procedural Skeleton3D runner rig with smoothly blended bone-driven run, jump, slide and fall poses
-- Four visual character identities with distinct outfit colors and accessories
+- Original modular 3D runner model assembled from separate head, torso, arm, hand, leg and footwear meshes
+- Skeleton3D character rig with independently attached body parts and smoothly blended bone-driven poses
+- AnimationPlayer state clips for idle, run, jump, slide and fall, layered with skeletal pose animation
+- Four selectable character identities with distinct layered outfit silhouettes, headwear, backpack, harness and color accents
+- Animated idle character showcase in the main menu and outfit-specific preview updates
+- Matching outfit reconstruction for network-replicated remote runners
 - More defined character faces, layered hoodie details, wrist cuffs, trouser accents and sneaker soles
 - Footstep dust particles
 - Endless railway, detailed city facades, roof equipment and generated station-side scenery
@@ -92,7 +96,8 @@ The game creates its profile and settings file in the platform's Godot user-data
 - [x] 0.7.0 — Advanced Multiplayer & Online Infrastructure (authoritative simulation and Render directory deployed; four-client and simulated-latency CI passed)
 - [ ] 0.7.1 — Public Dedicated Server Deployment & Real Device Validation (public UDP host and physical-device tests pending)
 - [x] 0.8.0 — Complete Visual Overhaul & Character Reconstruction (procedural 3D city menu, improved runner model, detailed train/building geometry and redesigned HUD)
-- [ ] 0.9.0 — Advanced Character Animation & World Visuals (procedural Skeleton3D runner with blended poses and outfit variants, three station layouts, visible train interiors, animated passing trains, scalable lighting and rendering presets; imported production character assets and manual build/gameplay validation remain pending)
+- [x] 0.9.0 — Advanced Character Animation & World Visuals (procedural Skeleton3D runner with blended poses and outfit variants, three station layouts, visible train interiors, animated passing trains and scalable rendering presets; manual gameplay validation pending)
+- [ ] 0.9.1 — Full Character Models & Animation System (modular original runner meshes, Skeleton3D rig, AnimationPlayer state clips, four layered outfits, animated menu preview and remote-runner outfit synchronization; manual Godot validation and visual polish pending)
 
 ## Dedicated server
 
@@ -122,7 +127,7 @@ The directory uses an in-memory room registry. Render's free web service can sle
 
 ## Validation
 
-The GitHub Actions workflow is manual-only (workflow_dispatch). Pushes and pull requests do not start automatic validation or Windows builds. No build was started for the 0.9.0 changes; run a manual Godot 4.3 import/export and gameplay check before treating this development milestone as validated. Previous multiplayer loopback checks are not a substitute for real-device or public-internet testing.
+The GitHub Actions workflow is manual-only (workflow_dispatch). Pushes and pull requests do not start automatic validation or Windows builds. The workflow now includes a headless character-rig, animation and outfit smoke test. No build was started for the 0.9.1 changes; run the manual workflow and a visual gameplay check before treating this development milestone as validated. Previous multiplayer loopback checks are not a substitute for real-device or public-internet testing.
 
 ## License
 
