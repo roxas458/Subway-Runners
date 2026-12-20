@@ -450,6 +450,10 @@ func server_register_player(skin_id: String, _resume_token: String = "") -> void
 	connection_status_changed.emit("Room active · %d/4 players" % (multiplayer.get_peers().size() + 1))
 
 @rpc("any_peer", "call_remote", "reliable")
+func server_submit_input(_lane: int, _jump: bool, _slide: bool) -> void:
+	pass
+
+@rpc("any_peer", "call_remote", "reliable")
 func server_set_ready(value: bool) -> void:
 	if not multiplayer.is_server():
 		return
