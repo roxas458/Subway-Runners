@@ -1,0 +1,19 @@
+services:
+  subway-runners-server:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: subway-runners-dedicated-server:0.7.1
+    container_name: subway-runners-dedicated-server
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      PORT: ${PORT:-27015}
+      ONLINE_DIRECTORY_URL: ${ONLINE_DIRECTORY_URL:-https://subway-runners-match-directory.onrender.com}
+    ports:
+      - "${PORT:-27015}:${PORT:-27015}/udp"
+    command:
+      - "--port=${PORT:-27015}"
+    init: true
+    stop_grace_period: 10s
