@@ -99,6 +99,7 @@ func reset_for_reuse(seed_value: int, side: float) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed_value
 	var profile: Dictionary = TrainCatalog.get_passing_variant(train_variant)
-	speed = rng.randf_range(float(profile["speed_min"]), float(profile["speed_max"]))
+	cruise_speed = rng.randf_range(float(profile["speed_min"]), float(profile["speed_max"]))
+	speed = cruise_speed * 0.62
 	position = Vector3(side * 7.35, 0.0, -35.0)
 	_time = 0.0
