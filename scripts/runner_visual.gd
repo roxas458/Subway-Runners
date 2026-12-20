@@ -31,7 +31,7 @@ func _process(delta: float) -> void:
 	if not is_instance_valid(skeleton):
 		return
 	var style_speed: float = float({"runner": 11.5, "neon": 12.2, "sunset": 10.8, "forest": 11.1}.get(style_id, 11.5))
-	var phase := run_time * style_speed + float(style_phase_offsets.get(style_id, 0.0))
+	var phase: float = run_time * style_speed + float(style_phase_offsets.get(style_id, 0.0))
 	var swing := sin(phase) * (0.62 if style_id != "forest" else 0.54)
 	target_bone_rotations.clear()
 	var animation_clip := _animation_clip_name()
