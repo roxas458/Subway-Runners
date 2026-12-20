@@ -49,7 +49,7 @@ func _run() -> void:
 			_fail("Character identity has too few unique visual parts: " + skin_id)
 			return
 		for mode in ["idle", "run", "jump", "slide", "fall"]:
-			var expected_clip := skin_id + "_" + mode
+			var expected_clip: String = skin_id + "_" + mode
 			if not animation_player.has_animation(expected_clip):
 				_fail("Missing character-specific animation clip: " + expected_clip)
 				return
