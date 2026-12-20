@@ -42,7 +42,8 @@ This project is independent and does not contain Subway Surfers source code, cha
 - Host-broadcast run start and end events
 - Shared magnet, shield and boost pickup claims; only the winning collector receives the effect
 - Per-player distance and coin result replication with a co-op results panel
-- Movement snapshot validation and bounded interpolation
+- Validated movement snapshots carrying position, velocity, lane, animation mode and active power-up timer
+- Bounded interpolation for remote runner movement
 - Limited automatic reconnect attempts after an interrupted client connection
 - Headless dedicated ENet match-server scene
 - HTTP room directory with six-character room codes and expiring room leases
@@ -99,6 +100,8 @@ The dependency-free matchmaking directory is in online-service/. It creates six-
 Deploy the directory using the repository's render.yaml, then set the game project's application/config/online_directory_url setting to the deployed HTTPS URL. Dedicated servers register themselves when ONLINE_DIRECTORY_URL, PUBLIC_HOST, and SERVER_KEY are present. Players can enter the six-character code in the CO-OP join field.
 
 The directory is a rendezvous service only; it does not relay UDP game traffic. The dedicated game server still needs a reachable public UDP endpoint. The included directory uses an in-memory registry and is intended as a first online deployment, not a horizontally scaled production service.
+
+The dedicated server validates and relays player snapshots, shared item claims, crash events and results. Character movement and obstacle collision are still simulated by each game client; this milestone does not yet implement authoritative server-side physics, collision rollback or lag compensation. Reconnection is limited to a few retries and does not restore an already-running match.
 
 ## Validation
 
