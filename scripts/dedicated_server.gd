@@ -10,6 +10,10 @@ const LANE_WIDTH := 2.4
 const GRAVITY := 24.0
 const JUMP_VELOCITY := 9.0
 const LANE_SMOOTHING := 13.0
+const JUMP_BUFFER_DURATION := 0.12
+const SLIDE_BUFFER_DURATION := 0.12
+const SLIDE_DURATION := 0.85
+const COLLISION_GRACE_DURATION := 0.18
 
 var peer: ENetMultiplayerPeer
 var track: Node3D
