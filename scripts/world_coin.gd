@@ -38,3 +38,24 @@ func _on_body_entered(body: Node3D) -> void:
 		body.try_collect_coin(self)
 	else:
 		queue_free()
+
+func pool_deactivate() -> void:
+	collected = true
+	monitoring = false
+	monitorable = false
+	collision_layer = 0
+	collision_mask = 0
+	remove_from_group("coins")
+	process_mode = Node.PROCESS_MODE_DISABLED
+	visible = false
+
+func pool_activate() -> void:
+	collected = false
+	monitoring = true
+	monitorable = true
+	collision_layer = 2
+	collision_mask = 1
+	add_to_group("coins")
+	process_mode = Node.PROCESS_MODE_INHERIT
+	visible = true
+	network_id = ""
