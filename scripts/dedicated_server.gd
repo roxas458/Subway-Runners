@@ -37,8 +37,8 @@ func _ready() -> void:
 	multiplayer.multiplayer_peer = peer
 	multiplayer.peer_connected.connect(_on_peer_connected)
 	multiplayer.peer_disconnected.connect(_on_peer_disconnected)
-	room_code = _make_room_code()
-	print("SUBWAY_RUNNERS_SERVER_READY port=%d room_code=%s max_clients=%d" % [port, room_code, MAX_CLIENTS])
+	room_code = ""
+	print("SUBWAY_RUNNERS_SERVER_READY port=%d max_clients=%d" % [port, MAX_CLIENTS])
 	directory_url = OS.get_environment("ONLINE_DIRECTORY_URL").trim_suffix("/")
 	public_host = OS.get_environment("PUBLIC_HOST").strip_edges()
 	server_key = OS.get_environment("SERVER_KEY")
