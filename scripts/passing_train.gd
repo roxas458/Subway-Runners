@@ -3,13 +3,14 @@ extends Node3D
 
 var speed := 8.0
 var _time := 0.0
+var train_variant := 0
 
 func configure(seed_value: int, side: float) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed_value
-	speed = rng.randf_range(7.0, 11.0)
+	var speed_ranges := [Vector2(7.0, 9.0), Vector2(10.0, 13.0), Vector2(8.0, 10.0)]\n\tspeed = rng.randf_range(speed_ranges[train_variant].x, speed_ranges[train_variant].y)
 	position = Vector3(side * 7.35, 0.0, -35.0)
-	_build_train(rng, side)
+	_build_train(rng, side, train_variant)
 
 func _process(delta: float) -> void:
 	_time += delta
@@ -75,3 +76,12 @@ func _material(color: Color, roughness_value: float, metallic_value: float) -> S
 	material.roughness = roughness_value
 	material.metallic = metallic_value
 	return material
+
+func pool_deactivate() -> void:
+	process_mode = Node.PROCESS_MODE_DISABLED
+	visible = false
+
+func pool_activate() -> void:
+	_time = 0.0
+	process_mode = Node.PROCESS_MODE_INHERIT
+	visible = true
