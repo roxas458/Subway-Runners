@@ -14,9 +14,9 @@ func acquire(pool_key: String, factory: Callable, parent: Node, world_position: 
 	else:
 		instance = factory.call()
 		_created_count[pool_key] = int(_created_count.get(pool_key, 0)) + 1
-		parent.add_child(instance)
 		if instance is Node3D:
 			instance.position = world_position
+		parent.add_child(instance)
 		_active_count[pool_key] = int(_active_count.get(pool_key, 0)) + 1
 		return instance
 	if instance.get_parent() != parent:
@@ -27,7 +27,8 @@ func acquire(pool_key: String, factory: Callable, parent: Node, world_position: 
 		instance.pool_activate()
 	else:
 		instance.process_mode = Node.PROCESS_MODE_INHERIT
-		instance.visible = true
+		if instance is Node3D:
+			instance.visible = true
 	_active_count[pool_key] = int(_active_count.get(pool_key, 0)) + 1
 	return instance
 
@@ -38,7 +39,8 @@ func release(pool_key: String, instance: Node) -> void:
 		instance.pool_deactivate()
 	else:
 		instance.process_mode = Node.PROCESS_MODE_DISABLED
-		instance.visible = false
+		if instance is Node3D:
+			instance.visible = false
 	instance.reparent(self)
 	var bucket: Array = _available.get(pool_key, [])
 	bucket.append(instance)
