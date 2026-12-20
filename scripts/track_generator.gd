@@ -117,7 +117,7 @@ func _create_city_block(segment: Node3D, segment_z: float, segment_rng: RandomNu
 		var train_key := "passing_train:%d:%d" % [train_variant, int(train_side)]
 		var passing_train := object_pool.acquire(train_key, Callable(self, "_make_passing_train").bind(int(absf(segment_z) * 37.0) + segment_index * 43, train_side, train_variant), segment, Vector3(train_side * 7.35, 0.0, -35.0))
 		passing_train.set_meta("pool_key", train_key)
-		passing_train.reset_for_reuse(int(absf(segment_z) * 37.0) + segment_index * 43, train_side)
+		passing_train.call("reset_for_reuse", int(absf(segment_z) * 37.0) + segment_index * 43, train_side)
 	var palette := [
 		Color(0.28, 0.38, 0.48),
 		Color(0.48, 0.39, 0.32),
@@ -213,7 +213,7 @@ func _create_track_objects(segment: Node3D, segment_z: float, segment_rng: Rando
 		var coin_position := Vector3((safe_lane - 1) * LANE_WIDTH, 1.15, -7.0 - coin_index * 2.1)
 		var coin := object_pool.acquire("coin", Callable(self, "_make_coin"), segment, coin_position)
 		coin.set_meta("pool_key", "coin")
-		coin.network_id = "%d-%d" % [segment_index, coin_index]
+		coin.set("network_id", "%d-%d" % [segment_index, coin_index]
 		var managers := get_tree().get_nodes_in_group("network_manager")
 		if not managers.is_empty() and managers[0].is_coin_claimed(coin.network_id):
 			object_pool.release("coin", coin)
@@ -225,7 +225,7 @@ func _create_track_objects(segment: Node3D, segment_z: float, segment_rng: Rando
 		var pickup_position := Vector3((safe_lane - 1) * LANE_WIDTH, 1.35, -27.0)
 		var pickup := object_pool.acquire(pool_key, Callable(self, "_make_powerup").bind(powerup_type), segment, pickup_position)
 		pickup.set_meta("pool_key", pool_key)
-		pickup.network_id = "%d-%d" % [segment_index, 0]
+		pickup.set("network_id", "%d-%d" % [segment_index, 0]
 		var managers := get_tree().get_nodes_in_group("network_manager")
 		if not managers.is_empty() and managers[0].is_powerup_claimed(pickup.network_id):
 			object_pool.release(pool_key, pickup)
