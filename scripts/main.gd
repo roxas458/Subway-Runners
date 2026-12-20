@@ -64,7 +64,7 @@ func _start_run() -> void:
 	player = PlayerController.new()
 	player.position = Vector3(0, 0.05, -2)
 	gameplay_root.add_child(player)
-	var skin_id := save_data.get_selected_skin()
+	var skin_id: String = str(save_data.get_selected_skin())
 	var skin: Dictionary = SaveData.SKINS.get(skin_id, SaveData.SKINS["runner"])
 	player.apply_skin(skin["jacket"], skin["accent"])
 	player.coin_collected.connect(_on_coin_collected)
