@@ -36,6 +36,8 @@ func _ready() -> void:
 	network_manager.set_local_skin(str(save_data.get_selected_skin()))
 	network_manager.connection_status_changed.connect(_on_network_status_changed)
 	network_manager.peer_count_changed.connect(_on_peer_count_changed)
+	network_manager.lobby_state_changed.connect(_on_lobby_state_changed)
+	network_manager.shared_coin_claimed.connect(_on_shared_coin_claimed)
 	network_manager.connection_failed.connect(_on_network_connection_failed)
 	network_manager.run_started.connect(_on_shared_run_started)
 	network_manager.run_ended.connect(_on_shared_run_ended)
@@ -46,6 +48,7 @@ func _ready() -> void:
 	menu_ui.host_room_requested.connect(_host_room)
 	menu_ui.join_room_requested.connect(_join_room)
 	menu_ui.disconnect_room_requested.connect(_disconnect_room)
+	menu_ui.ready_requested.connect(_on_ready_requested)
 	menu_ui.settings_changed.connect(_apply_settings)
 	_apply_settings(
 		bool(save_data.get_setting("music", true)),
@@ -67,9 +70,12 @@ func _process(delta: float) -> void:
 	hud.set_values(int(distance), coins, best_distance)
 	track.update_ahead(player.global_position.z)
 
-func _start_run(announce_to_room: bool = true) -> void:
+func _start_run(announce_to_room: bool = true, shared_seed: int = 0) -> void:
 	if announce_to_room and network_manager.room_active and not network_manager.is_host:
 		menu_ui.set_network_status("Waiting for the room host to start the run.")
+		return
+	if announce_to_room and network_manager.room_active and network_manager.is_host and not network_manager.can_start_run():
+		menu_ui.set_network_status("Waiting for every player to be ready.")
 		return
 	if is_instance_valid(gameplay_root):
 		gameplay_root.queue_free()
@@ -80,6 +86,10 @@ func _start_run(announce_to_room: bool = true) -> void:
 	distance = 0.0
 	coins = 0
 	track = TrackGenerator.new()
+	var world_seed := shared_seed
+	if announce_to_room and network_manager.room_active and network_manager.is_host:
+		world_seed = randi_range(1, 2147483647)
+	track.world_seed = world_seed
 	gameplay_root.add_child(track)
 	player = PlayerController.new()
 	player.position = Vector3(0, 0.05, -2)
@@ -96,8 +106,8 @@ func _start_run(announce_to_room: bool = true) -> void:
 	hud.set_values(0, 0, best_distance)
 	hud.set_powerup("")
 	menu_ui.hide_menu()
-	if announce_to_room and network_manager.is_host:
-		network_manager.start_shared_run()
+	if announce_to_room and network_manager.is_host and network_manager.room_active:
+		network_manager.start_shared_run(world_seed)
 
 func _setup_environment() -> void:
 	var world := WorldEnvironment.new()
@@ -118,10 +128,18 @@ func _setup_environment() -> void:
 	sun.light_energy = 1.15
 	add_child(sun)
 
-func _on_coin_collected() -> void:
+func _on_coin_collected(_coin_id: String) -> void:
 	coins += 1
 	sound_manager.play_effect("coin")
 	hud.set_values(int(distance), coins, best_distance)
+
+func _on_shared_coin_claimed(_coin_id: String, collector_id: int) -> void:
+	if collector_id != network_manager.local_peer_id:
+		return
+	coins += 1
+	sound_manager.play_effect("coin")
+	if is_instance_valid(hud):
+		hud.set_values(int(distance), coins, best_distance)
 
 func _on_powerup_changed(kind: String, seconds_left: float) -> void:
 	var labels := {
@@ -141,7 +159,8 @@ func _on_player_crashed() -> void:
 	game_over = true
 	sound_manager.play_effect("crash")
 	var final_distance := int(distance)
-	if network_manager.is_host:
+	network_manager.report_local_crash()
+	if network_manager.is_host and network_manager.room_active:
 		network_manager.finish_shared_run(final_distance)
 	save_data.save_run(final_distance, coins)
 	best_distance = save_data.get_best_distance()
@@ -191,9 +210,9 @@ func _on_peer_count_changed(count: int) -> void:
 func _on_network_connection_failed(message: String) -> void:
 	menu_ui.set_network_status(message)
 
-func _on_shared_run_started() -> void:
+func _on_shared_run_started(world_seed: int) -> void:
 	if not network_manager.is_host and not is_instance_valid(player):
-		_start_run(false)
+		_start_run(false, world_seed)
 
 func _on_shared_run_ended(host_distance: int) -> void:
 	if network_manager.is_host or game_over or not is_instance_valid(player):
@@ -205,3 +224,9 @@ func _on_shared_run_ended(host_distance: int) -> void:
 	best_distance = save_data.get_best_distance()
 	hud.set_values(final_distance, coins, best_distance)
 	menu_ui.show_results(final_distance, coins, best_distance, save_data.get_coins())
+
+func _on_ready_requested(value: bool) -> void:
+	network_manager.set_local_ready(value)
+
+func _on_lobby_state_changed(summary: String, all_ready: bool) -> void:
+	menu_ui.set_lobby_state(summary, all_ready)
