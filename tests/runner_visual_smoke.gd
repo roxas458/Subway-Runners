@@ -29,15 +29,15 @@ func _run() -> void:
 		visual.apply_skin(Color(0.2, 0.4, 0.7), Color(1.0, 0.7, 0.2))
 		await process_frame
 	for mode in ["idle", "run", "jump", "slide", "fall"]:
-		visual.set_mode(mode)
-		await process_frame
-		if animation_player.current_animation != mode:
-			_fail("AnimationPlayer did not switch to state: " + mode)
-			return
+			visual.set_mode(mode)
+			await process_frame
+			if animation_player.current_animation != skin_id + "_" + mode:
+				_fail("Character-specific AnimationPlayer clip did not switch: " + skin_id + "_" + mode)
+				return
 	var bone_count := skeleton.get_bone_count()
 	visual.queue_free()
 	await process_frame
-	print("RUNNER_VISUAL_SMOKE_OK bones=%d animations=5 outfits=4" % bone_count)
+	print("RUNNER_VISUAL_SMOKE_OK bones=%d style_animations=20 outfits=4" % bone_count)
 	quit(0)
 
 func _fail(message: String) -> void:
