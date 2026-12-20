@@ -317,15 +317,15 @@ func _simulate_one_runner(peer_id: int, runner: CharacterBody3D, delta: float) -
 	state["lane"] = lane
 	var sliding := bool(state["sliding"])
 	var slide_time := float(state["slide_time"])
-	state["jump_buffer_time"] = 0.18 if bool(controls.get("jump", false)) else maxf(0.0, float(state["jump_buffer_time"]) - delta)
-	state["slide_buffer_time"] = 0.18 if bool(controls.get("slide", false)) else maxf(0.0, float(state["slide_buffer_time"]) - delta)
+	state["jump_buffer_time"] = JUMP_BUFFER_DURATION if bool(controls.get("jump", false)) else maxf(0.0, float(state["jump_buffer_time"]) - delta)
+	state["slide_buffer_time"] = SLIDE_BUFFER_DURATION if bool(controls.get("slide", false)) else maxf(0.0, float(state["slide_buffer_time"]) - delta)
 	if float(state["jump_buffer_time"]) > 0.0 and runner.is_on_floor() and not sliding:
 		runner.velocity.y = JUMP_VELOCITY
 		state["jump_buffer_time"] = 0.0
 		state["animation"] = "jump"
 	if float(state["slide_buffer_time"]) > 0.0 and runner.is_on_floor() and not sliding:
 		sliding = true
-		slide_time = 0.85
+		slide_time = SLIDE_DURATION
 		state["slide_buffer_time"] = 0.0
 		state["animation"] = "slide"
 		var shape := runner.get_node("CollisionShape3D") as CollisionShape3D
@@ -370,7 +370,7 @@ func _simulate_one_runner(peer_id: int, runner: CharacterBody3D, delta: float) -
 			if int(state["shield_charges"]) > 0 or float(state["shield_time"]) > 0.0:
 				state["shield_charges"] = 0
 				state["shield_time"] = 0.0
-				state["grace_time"] = 0.5
+				state["grace_time"] = COLLISION_GRACE_DURATION
 			else:
 				_mark_runner_crashed(peer_id)
 			break
