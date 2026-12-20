@@ -35,6 +35,7 @@ func _create_segment(z_position: float) -> void:
 	segment_index += 1
 	var segment := Node3D.new()
 	segment.position.z = z_position
+	next_z = z_position - SEGMENT_LENGTH
 	add_child(segment)
 	segments.append(segment)
 	_create_railway(segment)
