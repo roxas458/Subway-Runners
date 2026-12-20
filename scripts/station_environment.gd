@@ -7,16 +7,18 @@ var metal_material: StandardMaterial3D
 var glass_material: StandardMaterial3D
 var sign_material: StandardMaterial3D
 var light_material: StandardMaterial3D
+var station_variant := 0
 
-func configure(seed_value: int) -> void:
+func configure(seed_value: int, variant: int = 0) -> void:
+	station_variant = posmod(variant, 3)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed_value
-	var palette := [
-		Color(0.16, 0.29, 0.38),
-		Color(0.30, 0.25, 0.20),
-		Color(0.20, 0.32, 0.29),
-		Color(0.25, 0.25, 0.38)
+	var palettes := [
+		[Color(0.16, 0.29, 0.38), Color(0.12, 0.22, 0.30)],
+		[Color(0.30, 0.25, 0.20), Color(0.40, 0.32, 0.22)],
+		[Color(0.20, 0.32, 0.29), Color(0.14, 0.26, 0.27)]
 	]
+	var palette: Array = palettes[station_variant]
 	platform_material = _material(palette[rng.randi_range(0, palette.size() - 1)], 0.86, 0.0)
 	trim_material = _material(Color(0.82, 0.78, 0.66), 0.72, 0.08)
 	metal_material = _material(Color(0.12, 0.16, 0.20), 0.34, 0.72)
@@ -28,15 +30,22 @@ func configure(seed_value: int) -> void:
 	_build_platform(-1.0, rng)
 	_build_platform(1.0, rng)
 	_build_station_sign(rng)
-	_build_overhead_bridge()
+	match station_variant:
+		0:
+			_build_overhead_bridge()
+		1:
+			_build_tunnel_arches()
+		2:
+			_build_terminal_roof()
 
 func _build_platform(side: float, rng: RandomNumberGenerator) -> void:
 	var x := side * 5.55
 	_add_box(Vector3(2.15, 0.34, 34.0), Vector3(x, 0.08, -18.0), platform_material)
 	_add_box(Vector3(2.18, 0.12, 34.0), Vector3(x, 0.30, -18.0), trim_material)
 	_add_box(Vector3(0.22, 0.055, 33.5), Vector3(side * 4.62, 0.39, -18.0), _material(Color(0.95, 0.72, 0.18), 0.7, 0.0))
-	_add_box(Vector3(3.0, 0.24, 31.0), Vector3(side * 5.65, 4.45, -18.0), metal_material)
-	_add_box(Vector3(2.82, 0.06, 30.7), Vector3(side * 5.65, 4.32, -18.0), glass_material)
+	if station_variant != 1:
+		_add_box(Vector3(3.0, 0.24, 31.0), Vector3(side * 5.65, 4.45, -18.0), metal_material)
+		_add_box(Vector3(2.82, 0.06, 30.7), Vector3(side * 5.65, 4.32, -18.0), glass_material)
 	for z in [-3.5, -11.0, -19.0, -27.0, -33.0]:
 		_add_box(Vector3(0.16, 4.1, 0.18), Vector3(side * 6.95, 2.25, z), metal_material)
 		_add_box(Vector3(0.22, 0.10, 0.22), Vector3(side * 6.95, 4.38, z), trim_material)
@@ -71,10 +80,10 @@ func _build_platform(side: float, rng: RandomNumberGenerator) -> void:
 			add_child(glow)
 
 func _build_station_sign(rng: RandomNumberGenerator) -> void:
-	var names := ["CENTRAL", "RIVERSIDE", "OLD TOWN", "MARKET STREET", "NORTH GATE"]
+	var names := ["CENTRAL", "OLD TOWN", "NORTH TERMINAL"]
 	var board := _add_box(Vector3(3.5, 1.15, 0.18), Vector3(0, 5.35, -13.0), sign_material)
 	var title := Label3D.new()
-	title.text = names[rng.randi_range(0, names.size() - 1)] + "  /  METRO"
+	title.text = names[station_variant] + "  /  METRO"
 	title.font_size = 48
 	title.pixel_size = 0.009
 	title.position = Vector3(0, 5.28, -12.88)
@@ -87,6 +96,22 @@ func _build_overhead_bridge() -> void:
 	for side in [-1.0, 1.0]:
 		_add_box(Vector3(0.28, 7.0, 0.28), Vector3(side * 6.8, 3.5, -31.0), metal_material)
 	_add_box(Vector3(13.7, 0.12, 1.7), Vector3(0, 7.27, -31.0), trim_material)
+
+func _build_tunnel_arches() -> void:
+	var arch_material := _material(Color(0.24, 0.29, 0.34), 0.72, 0.22)
+	for z in [-3.0, -11.0, -19.0, -27.0, -34.0]:
+		_add_box(Vector3(14.0, 0.28, 0.36), Vector3(0, 7.2, z), arch_material)
+		for side in [-1.0, 1.0]:
+			_add_box(Vector3(0.28, 7.0, 0.36), Vector3(side * 6.85, 3.65, z), arch_material)
+	_add_box(Vector3(13.5, 0.18, 33.0), Vector3(0, 7.38, -18.0), arch_material)
+
+func _build_terminal_roof() -> void:
+	_add_box(Vector3(15.0, 0.42, 33.0), Vector3(0, 8.0, -18.0), metal_material)
+	for side in [-1.0, 1.0]:
+		for z in [-4.0, -12.0, -20.0, -28.0]:
+			_add_box(Vector3(0.24, 7.8, 0.24), Vector3(side * 6.8, 3.9, z), metal_material)
+	for z in [-8.0, -18.0, -28.0]:
+		_add_box(Vector3(14.2, 0.12, 0.20), Vector3(0, 7.72, z), trim_material)
 
 func _add_bench(at: Vector3) -> void:
 	_add_box(Vector3(1.25, 0.12, 0.42), at, trim_material)
