@@ -21,10 +21,11 @@ func _ready() -> void:
 	_add_box(Vector3(2.02, 0.22, 7.52), Vector3(0, 0.62, 0), accent_colors[train_variant])
 	for side in [-1.0, 1.0]:
 		for z in [-2.4, -0.8, 0.8, 2.4]:
-			_add_box(Vector3(0.04, 0.68, 0.72), Vector3(side * 1.01, 1.78, z), Color(0.55, 0.82, 0.94))
+			_add_window(Vector3(0.04, 0.68, 0.72), Vector3(side * 1.01, 1.78, z))
 	_add_box(Vector3(1.1, 0.16, 0.08), Vector3(0, 2.0, -3.78), accent_colors[train_variant])
 	_add_box(Vector3(1.5, 0.24, 0.18), Vector3(0, 2.72, 0), Color(0.12, 0.15, 0.19))
 	_add_box(Vector3(0.82, 0.48, 0.08), Vector3(0, 1.95, -3.83), Color(0.10, 0.19, 0.27))
+	_add_passenger_interior()
 	for side in [-1.0, 1.0]:
 		for z in [-2.7, -0.9, 0.9, 2.7]:
 			_add_wheel(Vector3(side * 0.88, 0.38, z))
@@ -43,6 +44,30 @@ func _ready() -> void:
 		for z in [-2.2, 0.0, 2.2]:
 			_add_box(Vector3(1.5, 0.26, 0.75), Vector3(0, 2.82, z), Color(0.16, 0.19, 0.22))
 		_add_box(Vector3(0.12, 0.48, 7.3), Vector3(0, 1.32, 0), accent_colors[train_variant])
+
+func _add_window(size: Vector3, at: Vector3) -> void:
+	var mesh := BoxMesh.new()
+	mesh.size = size
+	var window := MeshInstance3D.new()
+	window.mesh = mesh
+	window.position = at
+	var glass := StandardMaterial3D.new()
+	glass.albedo_color = Color(0.10, 0.28, 0.38, 0.48)
+	glass.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	glass.metallic = 0.32
+	glass.roughness = 0.16
+	window.material_override = glass
+	add_child(window)
+
+func _add_passenger_interior() -> void:
+	var seat := Color(0.52, 0.22, 0.16) if train_variant == 1 else Color(0.16, 0.34, 0.38)
+	for side in [-1.0, 1.0]:
+		for z in [-2.0, 0.0, 2.0]:
+			_add_box(Vector3(0.54, 0.12, 0.62), Vector3(side * 0.58, 0.92, z), seat)
+			_add_box(Vector3(0.54, 0.42, 0.10), Vector3(side * 0.58, 1.18, z + 0.25), seat)
+	for z in [-2.6, 0.0, 2.6]:
+		_add_box(Vector3(0.08, 1.35, 0.08), Vector3(0, 1.65, z), Color(0.48, 0.54, 0.58))
+	_add_box(Vector3(0.12, 0.10, 6.8), Vector3(0, 2.52, 0), Color(0.68, 0.72, 0.75))
 
 func _add_wheel(at: Vector3) -> void:
 	var mesh := CylinderMesh.new()
