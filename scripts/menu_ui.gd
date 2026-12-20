@@ -11,6 +11,7 @@ signal settings_changed(music_enabled: bool, sound_enabled: bool, quality: Strin
 
 const RunnerVisual = preload("res://scripts/runner_visual.gd")
 const SaveData = preload("res://scripts/save_data.gd")
+const CityBuilding = preload("res://scripts/city_building.gd")
 
 var save_data: RefCounted
 var menu_root: Control
@@ -62,6 +63,12 @@ func _build_interface() -> void:
 	background.color = Color(0.025, 0.055, 0.11, 1.0)
 	background.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	menu_root.add_child(background)
+	_build_menu_backdrop(menu_root)
+	var tint := ColorRect.new()
+	tint.color = Color(0.015, 0.035, 0.075, 0.48)
+	tint.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	tint.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	menu_root.add_child(tint)
 	_add_glow(menu_root, Vector2(0.08, 0.18), Vector2(0.28, 0.48), Color(0.04, 0.32, 0.52, 0.35))
 	_add_glow(menu_root, Vector2(0.70, 0.58), Vector2(0.26, 0.40), Color(0.34, 0.12, 0.48, 0.28))
 	main_frame = PanelContainer.new()
@@ -168,6 +175,64 @@ func _build_interface() -> void:
 	result_panel.hide()
 	get_viewport().size_changed.connect(_on_viewport_resized)
 	_on_viewport_resized()
+
+func _build_menu_backdrop(parent: Control) -> void:
+	var container := SubViewportContainer.new()
+	container.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	container.stretch = true
+	container.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	parent.add_child(container)
+	var viewport := SubViewport.new()
+	viewport.size = Vector2i(1280, 720)
+	viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	container.add_child(viewport)
+	var world := Node3D.new()
+	viewport.add_child(world)
+	var camera := Camera3D.new()
+	camera.position = Vector3(0, 6.2, 15.5)
+	camera.fov = 58.0
+	world.add_child(camera)
+	camera.look_at(Vector3(0, 1.2, -7.0), Vector3.UP)
+	var sunlight := DirectionalLight3D.new()
+	sunlight.rotation_degrees = Vector3(-38, -24, 0)
+	sunlight.light_energy = 1.35
+	world.add_child(sunlight)
+	var fill := OmniLight3D.new()
+	fill.position = Vector3(-3.5, 5.0, 5.0)
+	fill.light_energy = 1.0
+	fill.omni_range = 22.0
+	world.add_child(fill)
+
+	var road := MeshInstance3D.new()
+	var road_mesh := BoxMesh.new()
+	road_mesh.size = Vector3(9.0, 0.22, 48.0)
+	road.mesh = road_mesh
+	road.position = Vector3(0, -0.12, -9.0)
+	var road_material := StandardMaterial3D.new()
+	road_material.albedo_color = Color(0.18, 0.22, 0.32)
+	road_material.roughness = 0.9
+	road.material_override = road_material
+	world.add_child(road)
+	for lane_x in [-1.2, 1.2]:
+		var line := MeshInstance3D.new()
+		var line_mesh := BoxMesh.new()
+		line_mesh.size = Vector3(0.045, 0.025, 46.0)
+		line.mesh = line_mesh
+		line.position = Vector3(lane_x, 0.015, -9.0)
+		var line_material := StandardMaterial3D.new()
+		line_material.albedo_color = Color(0.72, 0.84, 0.94)
+		line.material_override = line_material
+		world.add_child(line)
+	for side in [-1.0, 1.0]:
+		for index in range(3):
+			var building := CityBuilding.new()
+			building.position = Vector3(side * (7.2 + float(index % 2) * 1.2), 0, -float(index) * 12.0 - 8.0)
+			world.add_child(building)
+			building.configure(5.5, 12.0 + float(index % 2) * 4.0, 9.0, [Color(0.16, 0.28, 0.42), Color(0.38, 0.29, 0.25), Color(0.20, 0.34, 0.34)][index], 700 + index * 19 + int(side))
+	var runner := RunnerVisual.new()
+	runner.position = Vector3(0, 0, 1.2)
+	world.add_child(runner)
+	runner.set_mode("run")
 
 func _build_preview(parent: GridContainer) -> void:
 	preview_card = PanelContainer.new()
