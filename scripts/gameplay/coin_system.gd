@@ -23,7 +23,7 @@ func try_collect(coin: Area3D) -> void:
 	var segment := coin.get_parent()
 	var generator := segment.get_parent() if is_instance_valid(segment) else null
 	if is_instance_valid(generator) and generator.has_method("release_gameplay_object"):
-		generator.release_gameplay_object(coin)
+		generator.call("release_gameplay_object", coin)
 	else:
 		coin.queue_free()
 
