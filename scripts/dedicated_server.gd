@@ -505,6 +505,19 @@ func _finish_run() -> void:
 	rpc("client_end_run", max_distance)
 	print("AUTHORITATIVE_RUN_FINISHED players=%d max_distance=%d" % [player_results.size(), max_distance])
 
+
+@rpc("any_peer", "call_remote", "unreliable")
+func server_receive_state(_position: Vector3, _yaw: float, _velocity: Vector3, _lane: int, _animation_mode: String, _active_powerup: String, _powerup_seconds: float) -> void:
+	pass
+
+@rpc("any_peer", "call_remote", "reliable")
+func server_report_crash() -> void:
+	pass
+
+@rpc("any_peer", "call_remote", "reliable")
+func server_submit_result(_distance: int, _coins: int) -> void:
+	pass
+
 @rpc("authority", "call_remote", "reliable")
 func client_lobby_state(_ready_ids: PackedInt32Array, _total_players: int, _roster_text: String) -> void:
 	pass
