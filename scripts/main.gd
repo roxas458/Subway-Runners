@@ -6,6 +6,7 @@ const SaveData = preload("res://scripts/save_data.gd")
 const MusicPlayer = preload("res://scripts/music_player.gd")
 const SoundManager = preload("res://scripts/sound_manager.gd")
 const NetworkManager = preload("res://scripts/network_manager.gd")
+const WorldSimulation = preload("res://scripts/world_simulation.gd")
 
 var save_data: RefCounted
 var menu_ui: CanvasLayer
@@ -23,6 +24,7 @@ var coins := 0
 var best_distance := 0
 var world_environment: Environment
 var sun_light: DirectionalLight3D
+var world_simulation: Node
 
 func _ready() -> void:
 	save_data = SaveData.new()
@@ -33,6 +35,7 @@ func _ready() -> void:
 	game_session.configure(self, save_data, null)
 	ModuleRegistry.register_service(&"session", game_session)
 	game_session.runner_crashed.connect(_on_player_crashed)
+	game_session.run_started.connect(_on_world_run_started)
 	game_session.coin_collected.connect(_on_coin_collected)
 	game_session.powerup_changed.connect(_on_powerup_changed)
 	_setup_environment()
@@ -85,6 +88,8 @@ func _process(delta: float) -> void:
 			_start_run()
 		return
 	game_session.tick(delta)
+	if is_instance_valid(world_simulation):
+		world_simulation.tick(delta)
 	_sync_session_references()
 
 func _start_run(announce_to_room: bool = true, shared_seed: int = 0) -> void:
@@ -137,6 +142,14 @@ func _setup_environment() -> void:
 	sun_light.directional_shadow_max_distance = 75.0
 	sun_light.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
 	add_child(sun_light)
+	world_simulation = WorldSimulation.new()
+	world_simulation.name = "WorldSimulation"
+	add_child(world_simulation)
+	world_simulation.configure(world_environment, sun_light)
+
+func _on_world_run_started(seed_value: int) -> void:
+	if is_instance_valid(world_simulation):
+		world_simulation.set_seed(seed_value)
 
 func _on_coin_collected(_coin_id: String) -> void:
 	coins = game_session.coins
