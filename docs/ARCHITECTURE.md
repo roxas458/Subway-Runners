@@ -35,7 +35,7 @@ Subway Runners is being organized as a set of independent gameplay and service m
 - Prefer signals for notifications and explicit method calls for commands.
 - Keep profile persistence behind the profile module.
 - Keep network transport and authority rules inside the online module.
-- World generation must remain deterministic from the shared run seed.
+- World generation must remain deterministic from the shared run seed. Each segment derives an isolated random stream from the world seed and segment index so streaming timing cannot change the generated layout.
 - Do not move or rename existing scripts until all resource paths and tests are updated in the same change.
 
 ## Migration plan
