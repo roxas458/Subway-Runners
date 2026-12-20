@@ -19,6 +19,12 @@ var last_positions: Dictionary = {}
 var last_state_ticks: Dictionary = {}
 var run_active := false
 var world_seed := 0
+var directory_request: HTTPRequest
+var directory_url := ""
+var directory_token := ""
+var public_host := ""
+var server_key := ""
+var heartbeat_timer := 0.0
 
 func _ready() -> void:
 	var port := _read_port()
@@ -33,7 +39,48 @@ func _ready() -> void:
 	multiplayer.peer_disconnected.connect(_on_peer_disconnected)
 	room_code = _make_room_code()
 	print("SUBWAY_RUNNERS_SERVER_READY port=%d room_code=%s max_clients=%d" % [port, room_code, MAX_CLIENTS])
+	directory_url = OS.get_environment("ONLINE_DIRECTORY_URL").trim_suffix("/")
+	public_host = OS.get_environment("PUBLIC_HOST").strip_edges()
+	server_key = OS.get_environment("SERVER_KEY")
+	if not directory_url.is_empty() and not public_host.is_empty() and not server_key.is_empty():
+		directory_request = HTTPRequest.new()
+		directory_request.timeout = 8.0
+		add_child(directory_request)
+		directory_request.request_completed.connect(_on_directory_request_completed)
+		_register_with_directory(port)
 	set_process(true)
+
+func _process(delta: float) -> void:
+	if directory_token.is_empty() or not is_instance_valid(directory_request):
+		return
+	heartbeat_timer -= delta
+	if heartbeat_timer <= 0.0 and not directory_request.is_busy():
+		_send_directory_heartbeat()
+
+func _register_with_directory(port: int) -> void:
+	var headers := PackedStringArray(["Content-Type: application/json", "Authorization: Bearer " + server_key])
+	var body := JSON.stringify({"host": public_host, "port": port, "maxPlayers": MAX_CLIENTS})
+	var error := directory_request.request(directory_url + "/v1/rooms", headers, HTTPClient.METHOD_POST, body)
+	if error != OK:
+		push_warning("Could not register room directory entry (error %d)." % error)
+
+func _send_directory_heartbeat() -> void:
+	heartbeat_timer = 15.0
+	var headers := PackedStringArray(["Content-Type: application/json"])
+	var body := JSON.stringify({"token": directory_token})
+	var error := directory_request.request(directory_url + "/v1/rooms/" + room_code + "/heartbeat", headers, HTTPClient.METHOD_POST, body)
+	if error != OK:
+		push_warning("Room directory heartbeat failed to start (error %d)." % error)
+
+func _on_directory_request_completed(_result: int, response_code: int, _headers: PackedStringArray, body: PackedByteArray) -> void:
+	var parsed = JSON.parse_string(body.get_string_from_utf8())
+	if response_code == 201 and parsed is Dictionary:
+		room_code = str(parsed.get("code", room_code))
+		directory_token = str(parsed.get("token", ""))
+		heartbeat_timer = 15.0
+		print("ONLINE_ROOM_CODE=" + room_code)
+	elif response_code != 200:
+		push_warning("Room directory returned HTTP %d." % response_code)
 
 func _read_port() -> int:
 	for argument in OS.get_cmdline_user_args():
