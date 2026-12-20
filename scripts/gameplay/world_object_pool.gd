@@ -56,10 +56,11 @@ func release_segment(segment: Node) -> void:
 func get_stats() -> Dictionary:
 	var result := {}
 	for key in _created_count:
+		var bucket: Array = _available.get(key, [])
 		result[key] = {
 			"created": int(_created_count[key]),
 			"active": int(_active_count.get(key, 0)),
-			"available": (_available.get(key, []) as Array).size()
+			"available": bucket.size()
 		}
 	return result
 
