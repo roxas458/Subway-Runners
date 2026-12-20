@@ -166,7 +166,7 @@ func server_register_player(skin_id: String) -> void:
 		rpc_id(sender_id, "client_spawn_remote", int(existing_id), str(remote_runners[existing_id].get_meta("skin_id", "runner")))
 	client_spawn_remote(sender_id, skin_id)
 	rpc("client_spawn_remote", sender_id, skin_id)
-	peer_count_changed(multiplayer.get_peers().size() + 1)
+	peer_count_changed.emit(multiplayer.get_peers().size() + 1)
 	connection_status_changed.emit("Room active · %d/4 players" % (multiplayer.get_peers().size() + 1))
 
 @rpc("any_peer", "call_remote", "unreliable")
@@ -180,8 +180,14 @@ func server_receive_state(position: Vector3, yaw: float) -> void:
 
 @rpc("authority", "call_remote", "reliable")
 func client_spawn_remote(peer_id: int, skin_id: String) -> void:
-	if peer_id == multiplayer.get_unique_id() or remote_runners.has(peer_id):
+	if peer_id == multiplayer.get_unique_id():
 		return
+	if remote_runners.has(peer_id):
+		var current: Node3D = remote_runners[peer_id]
+		if str(current.get_meta("skin_id", "runner")) == skin_id:
+			return
+		current.queue_free()
+		remote_runners.erase(peer_id)
 	var runner := Node3D.new()
 	runner.name = "RemoteRunner_%d" % peer_id
 	var visual := RunnerVisual.new()
