@@ -24,6 +24,9 @@ var coin_system: Node
 var powerup_system: Node
 var movement_system: Node
 var collision_system: Node
+var displayed_powerup: String:
+	get:
+		return powerup_system.active_kind() if is_instance_valid(powerup_system) else ""
 var network_authoritative := false
 var network_jump_requested := false
 var network_slide_requested := false
@@ -133,6 +136,9 @@ func set_base_speed(value: float) -> void:
 
 func apply_powerup(kind: String) -> void:
 	powerup_system.activate(kind)
+
+func _powerup_seconds_left() -> float:
+	return powerup_system.seconds_left() if is_instance_valid(powerup_system) else 0.0
 
 func _build_character() -> void:
 	body_shape = CollisionShape3D.new()
