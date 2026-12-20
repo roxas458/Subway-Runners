@@ -5,10 +5,8 @@ signal crashed
 signal powerup_changed(kind: String, seconds_left: float)
 
 const RunnerVisual = preload("res://scripts/runner_visual.gd")
-const LANE_WIDTH := 2.4
-const GRAVITY := 24.0
-const JUMP_VELOCITY := 9.0
-const LANE_SMOOTHING := 13.0
+const RunnerMovement = preload("res://scripts/gameplay/runner_movement.gd")
+const CollisionSystem = preload("res://scripts/gameplay/collision_system.gd")
 const RunnerInput = preload("res://scripts/gameplay/runner_input.gd")
 const CoinSystem = preload("res://scripts/gameplay/coin_system.gd")
 const PowerUpSystem = preload("res://scripts/gameplay/powerup_system.gd")
@@ -17,7 +15,6 @@ var lane := 1
 var base_speed := 13.0
 var forward_speed := 13.0
 var sliding := false
-var slide_timer := 0.0
 var alive := true
 var visual: Node3D
 var camera: Camera3D
@@ -25,6 +22,8 @@ var body_shape: CollisionShape3D
 var input_module: Node
 var coin_system: Node
 var powerup_system: Node
+var movement_system: Node
+var collision_system: Node
 var network_authoritative := false
 var network_jump_requested := false
 var network_slide_requested := false
@@ -46,7 +45,17 @@ func _ready() -> void:
 	powerup_system.name = "PowerUpSystem"
 	add_child(powerup_system)
 	powerup_system.changed.connect(func(kind: String, seconds_left: float) -> void: powerup_changed.emit(kind, seconds_left))
+	movement_system = RunnerMovement.new()
+	movement_system.name = "RunnerMovement"
+	add_child(movement_system)
+	collision_system = CollisionSystem.new()
+	collision_system.name = "CollisionSystem"
+	add_child(collision_system)
 	_build_character()
+	movement_system.configure(self, body_shape, visual)
+	collision_system.configure(self, movement_system, powerup_system)
+	movement_system.crashed.connect(func() -> void: alive = false)
+	collision_system.runner_crashed.connect(func() -> void: crashed.emit())
 	_build_camera()
 
 func _physics_process(delta: float) -> void:
@@ -55,53 +64,30 @@ func _physics_process(delta: float) -> void:
 	var commands: Dictionary = input_module.consume_commands()
 	var lane_delta := int(commands.get("lane_delta", 0))
 	if lane_delta != 0:
-		lane = clampi(lane + lane_delta, 0, 2)
+		movement_system.set_lane_delta(lane_delta)
 	if network_authoritative:
 		if bool(commands.get("jump", false)) and not sliding:
 			network_jump_requested = true
 		if bool(commands.get("slide", false)) and not sliding:
 			network_slide_requested = true
+		_sync_movement_state()
 		_update_camera()
 		return
 
 	powerup_system.tick(delta)
 	forward_speed = base_speed * (1.45 if powerup_system.is_boost_active() else 1.0)
+	movement_system.set_forward_speed(forward_speed)
 	if powerup_system.is_magnet_active():
 		coin_system.attract_nearby(delta)
-
-	if not is_on_floor():
-		velocity.y -= GRAVITY * delta
-	elif velocity.y < 0.0:
-		velocity.y = 0.0
-	velocity.z = -forward_speed
-	global_position.x = move_toward(global_position.x, float(lane - 1) * LANE_WIDTH, LANE_SMOOTHING * delta)
-
-	if bool(commands.get("jump", false)) and is_on_floor() and not sliding:
-		velocity.y = JUMP_VELOCITY
-		visual.set_mode("jump")
-	if bool(commands.get("slide", false)) and is_on_floor() and not sliding:
-		_start_slide()
-	if sliding:
-		slide_timer -= delta
-		if slide_timer <= 0.0:
-			_stop_slide()
-	elif is_on_floor():
-		visual.set_mode("run")
-
-	move_and_slide()
-	for index in get_slide_collision_count():
-		var collider := get_slide_collision(index).get_collider()
-		if collider and collider.is_in_group("hazards"):
-			if powerup_system.consume_shield():
-				if collider is Node:
-					collider.queue_free()
-				continue
-			alive = false
-			visual.set_mode("fall")
-			crashed.emit()
-			return
-
+	movement_system.tick(delta, commands)
+	collision_system.resolve_motion_collisions()
+	_sync_movement_state()
 	_update_camera()
+
+func _sync_movement_state() -> void:
+	lane = movement_system.lane
+	sliding = movement_system.sliding
+	forward_speed = movement_system.forward_speed
 
 func _update_camera() -> void:
 	if camera:
@@ -124,12 +110,9 @@ func consume_network_input() -> Dictionary:
 func apply_authoritative_state(position: Vector3, authoritative_velocity: Vector3, authoritative_lane: int, animation: String, powerup: String, seconds_left: float, speed: float, is_sliding: bool) -> void:
 	global_position = position
 	velocity = authoritative_velocity
-	lane = clampi(authoritative_lane, 0, 2)
-	forward_speed = speed
-	sliding = is_sliding
+	movement_system.apply_authoritative_state(authoritative_lane, speed, is_sliding, animation)
+	_sync_movement_state()
 	powerup_system.apply_authoritative_state(powerup, seconds_left)
-	if is_instance_valid(visual):
-		visual.set_mode(animation)
 	_update_camera()
 
 func try_collect_coin(coin: Area3D) -> void:
@@ -145,6 +128,8 @@ func apply_character_style(style_id: String) -> void:
 
 func set_base_speed(value: float) -> void:
 	base_speed = clampf(value, 13.0, 25.0)
+	if is_instance_valid(movement_system):
+		movement_system.set_forward_speed(base_speed)
 
 func apply_powerup(kind: String) -> void:
 	powerup_system.activate(kind)
@@ -168,15 +153,3 @@ func _build_camera() -> void:
 	camera.position = Vector3(0, 4.45, 8.8)
 	camera.look_at(global_position + Vector3(0, 1.15, -5.8), Vector3.UP)
 
-func _start_slide() -> void:
-	sliding = true
-	slide_timer = 0.85
-	(body_shape.shape as CapsuleShape3D).height = 0.9
-	body_shape.position.y = 0.45
-	visual.set_mode("slide")
-
-func _stop_slide() -> void:
-	sliding = false
-	(body_shape.shape as CapsuleShape3D).height = 1.65
-	body_shape.position.y = 0.83
-	visual.set_mode("run")
