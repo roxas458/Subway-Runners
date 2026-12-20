@@ -452,10 +452,10 @@ func _add_stat(parent: GridContainer, heading: String, value: String) -> void:
 func _open_achievements() -> void:
 	_clear_modal()
 	var content := _modal_content("ACHIEVEMENTS", "Milestones earned during your subway runs.")
-	var best := save_data.get_best_distance()
+	var best: int = int(save_data.get_best_distance())
 	var runs := int(save_data.config.get_value("profile", "runs_completed", 0))
 	var total_coins := int(save_data.config.get_value("profile", "lifetime_coins", 0))
-	var unlocked := save_data.get_unlocked_skins().size()
+	var unlocked: int = save_data.get_unlocked_skins().size()
 	var achievements := [
 		["FIRST STEPS", "Complete your first run", runs >= 1],
 		["CITY EXPLORER", "Travel 1,000 metres in one run", best >= 1000],
