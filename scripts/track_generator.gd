@@ -25,7 +25,7 @@ var next_z := 0.0
 var seed_rng := RandomNumberGenerator.new()
 var segment_index := 0
 var world_seed := 0
-var object_pool: Node
+var object_pool
 var last_safe_lane := 1
 
 func _ready() -> void:
