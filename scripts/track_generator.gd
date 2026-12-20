@@ -27,7 +27,7 @@ var world_seed := 0
 func _ready() -> void:
 	if world_seed == 0:
 		seed_rng.randomize()
-		world_seed = seed_segment_rng.randi_range(1, 2147483647)
+		world_seed = seed_rng.randi_range(1, 2147483647)
 	for index in SEGMENT_COUNT:
 		_create_segment(-float(index) * SEGMENT_LENGTH)
 
