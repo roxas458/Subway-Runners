@@ -62,11 +62,11 @@ func _create_segment(z_position: float) -> void:
 	next_z = z_position - SEGMENT_LENGTH
 	add_child(segment)
 	segments.append(segment)
-	_create_railway(segment)
+	_create_railway(segment, event_id)
 	_create_city_block(segment, z_position, segment_rng, event_id)
 	_create_track_objects(segment, z_position, segment_rng, difficulty, event_id, layout_id)
 
-func _create_railway(segment: Node3D) -> void:
+func _create_railway(segment: Node3D, event_id: String) -> void:
 	var ground_body := StaticBody3D.new()
 	ground_body.position = Vector3(0, -0.15, -SEGMENT_LENGTH / 2.0)
 	segment.add_child(ground_body)
@@ -96,6 +96,11 @@ func _create_railway(segment: Node3D) -> void:
 		rail.material_override = rail_material
 		segment.add_child(rail)
 
+	if event_id == "junction":
+		_create_track_junction(segment)
+	if event_id == "signal_failure":
+		_create_signal_disruption(segment)
+
 	for side in [-1.0, 1.0]:
 		var curb := MeshInstance3D.new()
 		var curb_mesh := BoxMesh.new()
@@ -107,12 +112,58 @@ func _create_railway(segment: Node3D) -> void:
 		curb.material_override = curb_material
 		segment.add_child(curb)
 
+func _create_track_junction(segment: Node3D) -> void:
+	var rail_material := StandardMaterial3D.new()
+	rail_material.albedo_color = Color(0.58, 0.64, 0.70)
+	for side in [-1.0, 1.0]:
+		var branch := MeshInstance3D.new()
+		var branch_mesh := BoxMesh.new()
+		branch_mesh.size = Vector3(0.075, 0.055, 17.0)
+		branch.mesh = branch_mesh
+		branch.position = Vector3(side * 3.15, 0.07, -18.0)
+		branch.rotation.y = -side * 0.16
+		branch.material_override = rail_material
+		segment.add_child(branch)
+		var switch_plate := MeshInstance3D.new()
+		var plate_mesh := BoxMesh.new()
+		plate_mesh.size = Vector3(0.42, 0.06, 3.2)
+		switch_plate.mesh = plate_mesh
+		switch_plate.position = Vector3(side * 3.05, 0.035, -18.0)
+		switch_plate.material_override = rail_material
+		segment.add_child(switch_plate)
+
+func _create_signal_disruption(segment: Node3D) -> void:
+	for side in [-1.0, 1.0]:
+		var post := MeshInstance3D.new()
+		var post_mesh := CylinderMesh.new()
+		post_mesh.top_radius = 0.055
+		post_mesh.bottom_radius = 0.07
+		post_mesh.height = 2.8
+		post.mesh = post_mesh
+		post.position = Vector3(side * 4.0, 1.4, -18.0)
+		var metal := StandardMaterial3D.new()
+		metal.albedo_color = Color(0.12, 0.15, 0.18)
+		post.material_override = metal
+		segment.add_child(post)
+		var lamp := MeshInstance3D.new()
+		var lamp_mesh := SphereMesh.new()
+		lamp_mesh.radius = 0.18
+		lamp_mesh.height = 0.36
+		lamp.mesh = lamp_mesh
+		lamp.position = Vector3(side * 4.0, 2.85, -18.0)
+		var warning := StandardMaterial3D.new()
+		warning.albedo_color = Color(1.0, 0.16, 0.06)
+		warning.emission_enabled = true
+		warning.emission = Color(0.9, 0.06, 0.02)
+		lamp.material_override = warning
+		segment.add_child(lamp)
+
 func _create_city_block(segment: Node3D, segment_z: float, segment_rng: RandomNumberGenerator, event_id: String) -> void:
 	var event_definition: Dictionary = WorldEventCatalog.get_definition(event_id)
 	var is_station := bool(event_definition.get("station", false))
 	if is_station:
 		var station := StationEnvironment.new()
-		station.configure(int(absf(segment_z) * 31.0) + segment_index * 101, int(segment_index / 4) % 3)
+		station.configure(int(absf(segment_z) * 31.0) + segment_index * 101, int(segment_index / 4) % 5)
 		segment.add_child(station)
 	if bool(event_definition.get("passing_train", false)) or (is_station and segment_rng.randf() < 0.78):
 		var train_side := -1.0 if segment_rng.randf() < 0.5 else 1.0
