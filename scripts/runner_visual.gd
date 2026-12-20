@@ -2,7 +2,6 @@ extends Node3D
 ## Procedural low-poly runner driven by a real Skeleton3D and bone poses.
 
 var skeleton: Skeleton3D
-var animation_player: AnimationPlayer
 var run_time := 0.0
 var mode := "run"
 var jacket_material: StandardMaterial3D
@@ -12,10 +11,10 @@ var skin_material: StandardMaterial3D
 var shoe_material: StandardMaterial3D
 var dust_particles: CPUParticles3D
 var bone_ids := {}
+var style_accessories := {}
 
 func _ready() -> void:
 	_build_model()
-	_build_animation_library()
 
 func _process(delta: float) -> void:
 	run_time += delta
@@ -82,6 +81,8 @@ func apply_skin(jacket_color: Color, accent_color: Color) -> void:
 		accent_material.albedo_color = accent_color
 
 func apply_character_style(style_id: String) -> void:
+	for accessory_id in style_accessories:
+		style_accessories[accessory_id].visible = accessory_id == style_id
 	match style_id:
 		"neon":
 			_set_material_color(jacket_material, Color(0.42, 0.12, 0.78))
@@ -129,6 +130,13 @@ func _build_model() -> void:
 	_attach_box("head", Vector3(0, 0.18, -0.27), Vector3(0.42, 0.045, 0.20), accent_material)
 	_attach_sphere("head", Vector3(-0.105, 0.01, -0.275), Vector3(0.035, 0.045, 0.025), dark_material)
 	_attach_sphere("head", Vector3(0.105, 0.01, -0.275), Vector3(0.035, 0.045, 0.025), dark_material)
+	var neon_accessory := _accessory_container("neon")
+	_add_accessory_box(neon_accessory, Vector3(0, 0.02, -0.30), Vector3(0.62, 0.08, 0.08), _material(Color(0.08, 0.92, 1.0), 0.25))
+	var sunset_accessory := _accessory_container("sunset")
+	_add_accessory_box(sunset_accessory, Vector3(0, 0.14, 0.02), Vector3(0.64, 0.09, 0.58), _material(Color(0.88, 0.20, 0.12), 0.8))
+	var forest_accessory := _accessory_container("forest")
+	_add_accessory_sphere(forest_accessory, Vector3(-0.31, 0.02, 0.02), Vector3(0.12, 0.22, 0.22), _material(Color(0.20, 0.62, 0.32), 0.65))
+	_add_accessory_sphere(forest_accessory, Vector3(0.31, 0.02, 0.02), Vector3(0.12, 0.22, 0.22), _material(Color(0.20, 0.62, 0.32), 0.65))
 	_attach_box("spine", Vector3(0, -0.08, -0.19), Vector3(0.34, 0.19, 0.045), accent_material)
 	_attach_box("spine", Vector3(0, 0.02, 0.20), Vector3(0.42, 0.48, 0.22), dark_material)
 	_attach_box("spine", Vector3(-0.12, 0.44, 0.20), Vector3(0.06, 0.18, 0.08), accent_material)
@@ -179,6 +187,37 @@ func _add_bone(bone_name: String, parent_index: int, origin: Vector3) -> void:
 	skeleton.set_bone_rest(index, Transform3D(Basis.IDENTITY, origin))
 	bone_ids[bone_name] = index
 
+func _accessory_container(style_id: String) -> Node3D:
+	var attachment := _attachment("head")
+	var container := Node3D.new()
+	container.name = style_id + "_accessory"
+	container.visible = false
+	attachment.add_child(container)
+	style_accessories[style_id] = container
+	return container
+
+func _add_accessory_box(parent: Node3D, at: Vector3, dimensions: Vector3, material: Material) -> void:
+	var mesh := BoxMesh.new()
+	mesh.size = dimensions
+	var part := MeshInstance3D.new()
+	part.mesh = mesh
+	part.position = at
+	part.material_override = material
+	parent.add_child(part)
+
+func _add_accessory_sphere(parent: Node3D, at: Vector3, dimensions: Vector3, material: Material) -> void:
+	var mesh := SphereMesh.new()
+	mesh.radius = 0.5
+	mesh.height = 1.0
+	mesh.radial_segments = 12
+	mesh.rings = 6
+	var part := MeshInstance3D.new()
+	part.mesh = mesh
+	part.position = at
+	part.scale = dimensions
+	part.material_override = material
+	parent.add_child(part)
+
 func _attach_capsule(bone_name: String, at: Vector3, radius: float, height: float, material: Material) -> void:
 	var mesh := CapsuleMesh.new()
 	mesh.radius = radius
@@ -227,18 +266,6 @@ func _pose(bone_name: String, euler: Vector3) -> void:
 func _reset_pose() -> void:
 	for bone_name in bone_ids:
 		skeleton.set_bone_pose_rotation(int(bone_ids[bone_name]), Quaternion.IDENTITY)
-
-func _build_animation_library() -> void:
-	animation_player = AnimationPlayer.new()
-	animation_player.name = "AnimationPlayer"
-	add_child(animation_player)
-	var library := AnimationLibrary.new()
-	for animation_name in ["run", "jump", "slide", "fall"]:
-		var animation := Animation.new()
-		animation.length = 0.8
-		animation.loop_mode = Animation.LOOP_LINEAR if animation_name == "run" else Animation.LOOP_NONE
-		library.add_animation(animation_name, animation)
-	animation_player.add_animation_library("runner", library)
 
 func _material(color: Color, roughness_value: float) -> StandardMaterial3D:
 	var material := StandardMaterial3D.new()
