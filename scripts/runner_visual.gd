@@ -327,20 +327,20 @@ func _build_character_variants() -> void:
 	_add_accessory_box(forest_hair, Vector3(0, 0.15, -0.26), Vector3(0.58, 0.16, 0.16), _material(Color(0.20, 0.38, 0.23), 0.92))
 	_add_accessory_box(forest_hair, Vector3(0, 0.04, 0.26), Vector3(0.42, 0.28, 0.10), _material(Color(0.11, 0.20, 0.15), 0.98))
 
-	var neon_outfit := outfit_accessories["neon"]
+	var neon_outfit: Node3D = outfit_accessories["neon"]
 	var neon_fabric := _fabric_material(Color(0.16, 0.055, 0.28), 0.82, 410)
 	_add_accessory_box(neon_outfit, Vector3(0, 0.10, -0.245), Vector3(0.56, 0.46, 0.075), neon_fabric)
 	_add_accessory_box(neon_outfit, Vector3(-0.31, 0.26, -0.02), Vector3(0.12, 0.34, 0.28), _material(Color(0.08, 0.82, 0.96), 0.48))
 	_add_accessory_box(neon_outfit, Vector3(0.31, 0.26, -0.02), Vector3(0.12, 0.34, 0.28), _material(Color(0.08, 0.82, 0.96), 0.48))
 	_add_accessory_box(neon_outfit, Vector3(0, -0.22, -0.27), Vector3(0.50, 0.07, 0.07), _material(Color(0.10, 0.90, 1.0), 0.5))
 
-	var sunset_outfit := outfit_accessories["sunset"]
+	var sunset_outfit: Node3D = outfit_accessories["sunset"]
 	_add_accessory_box(sunset_outfit, Vector3(0, 0.08, -0.255), Vector3(0.56, 0.52, 0.065), _fabric_material(Color(0.82, 0.24, 0.10), 0.88, 420))
 	_add_accessory_box(sunset_outfit, Vector3(-0.30, 0.10, -0.19), Vector3(0.09, 0.46, 0.08), _material(Color(0.96, 0.78, 0.42), 0.82))
 	_add_accessory_box(sunset_outfit, Vector3(0.30, 0.10, -0.19), Vector3(0.09, 0.46, 0.08), _material(Color(0.96, 0.78, 0.42), 0.82))
 	_add_accessory_box(sunset_outfit, Vector3(0, -0.29, -0.27), Vector3(0.58, 0.10, 0.08), _material(Color(0.24, 0.12, 0.08), 0.86))
 
-	var forest_outfit := outfit_accessories["forest"]
+	var forest_outfit: Node3D = outfit_accessories["forest"]
 	_add_accessory_box(forest_outfit, Vector3(0, 0.04, 0.28), Vector3(0.48, 0.56, 0.20), _fabric_material(Color(0.10, 0.24, 0.16), 0.98, 430))
 	_add_accessory_box(forest_outfit, Vector3(-0.25, 0.08, -0.25), Vector3(0.13, 0.48, 0.07), _material(Color(0.48, 0.55, 0.30), 0.94))
 	_add_accessory_box(forest_outfit, Vector3(0.25, 0.08, -0.25), Vector3(0.13, 0.48, 0.07), _material(Color(0.48, 0.55, 0.30), 0.94))
