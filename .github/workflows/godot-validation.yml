@@ -106,7 +106,7 @@ jobs:
           server_pid=$!
           client_pids=()
           cleanup() {
-            for pid in "\${client_pids[@]}"; do kill "$pid" 2>/dev/null || true; done
+            for pid in "${client_pids[@]}"; do kill "$pid" 2>/dev/null || true; done
             kill "$server_pid" 2>/dev/null || true
             wait "$server_pid" 2>/dev/null || true
             sudo tc qdisc del dev lo root 2>/dev/null || true
@@ -130,7 +130,7 @@ jobs:
             client_pids+=("$!")
           done
           status=0
-          for pid in "\${client_pids[@]}"; do
+          for pid in "${client_pids[@]}"; do
             if ! wait "$pid"; then status=1; fi
           done
           if [ "$status" -ne 0 ]; then
