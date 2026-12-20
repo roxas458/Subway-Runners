@@ -40,7 +40,7 @@ func _create_segment(z_position: float) -> void:
 	segments.append(segment)
 	_create_railway(segment)
 	_create_city_block(segment, z_position)
-	_create_track_objects(segment)
+	_create_track_objects(segment, z_position)
 
 func _create_railway(segment: Node3D) -> void:
 	var ground_body := StaticBody3D.new()
@@ -132,7 +132,12 @@ func _create_streetlight(segment: Node3D, side: float) -> void:
 	lamp.material_override = glow
 	segment.add_child(lamp)
 
-func _create_track_objects(segment: Node3D) -> void:
+func _create_track_objects(segment: Node3D, segment_z: float) -> void:
+	# Keep the opening stretch clear so the player can learn controls before hazards begin.
+	if absf(segment_z) < SEGMENT_LENGTH * 2.0:
+		_create_coin_line(segment)
+		return
+
 	var obstacle_count := rng.randi_range(2, 4)
 	for obstacle_index in range(obstacle_count):
 		var obstacle_lane := rng.randi_range(0, 2)
@@ -173,3 +178,11 @@ func _create_track_objects(segment: Node3D) -> void:
 		var managers := get_tree().get_nodes_in_group("network_manager")
 		if not managers.is_empty() and managers[0].is_powerup_claimed(pickup.network_id):
 			pickup.queue_free()
+
+func _create_coin_line(segment: Node3D) -> void:
+	var coin_lane := 1
+	for coin_index in range(6):
+		var coin := Coin.new()
+		coin.network_id = "%d-%d" % [segment_index, coin_index]
+		coin.position = Vector3(0.0, 1.15, -12.0 - coin_index * 2.1)
+		segment.add_child(coin)
