@@ -330,6 +330,6 @@ func get_pool_stats() -> Dictionary:
 func _create_coin_line(segment: Node3D) -> void:
 	var coin_lane := 1
 	for coin_index in range(6):
-		var coin := object_pool.acquire("coin", Callable(self, "_make_coin"), segment, Vector3(0.0, 1.15, -12.0 - coin_index * 2.1))
+		var coin: Node = object_pool.acquire("coin", Callable(self, "_make_coin"), segment, Vector3(0.0, 1.15, -12.0 - coin_index * 2.1))
 		coin.set_meta("pool_key", "coin")
 		coin.set("network_id", "%d-%d" % [segment_index, coin_index])
