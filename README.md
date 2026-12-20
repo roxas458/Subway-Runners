@@ -49,6 +49,12 @@ This project is independent and does not contain Subway Surfers source code, cha
 ### Menus and progression
 - Redesigned main navigation with dedicated Start Run, Runners, Shop, Settings and Co-op sections
 - Runner collection page with equipped/locked states, wallet and personal-best summary
+- Dedicated player profile with persistent run count, lifetime coins, best distance and outfit statistics
+- Achievement page with milestones for first run, distance records, lifetime coin collection and outfit completion
+- Card-based cosmetic shop with outfit color previews, ownership status and coin prices
+- Animated modal/tab transitions with subtle scale and fade motion
+- Procedural UI click audio feedback respecting the sound-effects setting
+- Expanded responsive navigation for Start Run, Runners, Shop, Profile, Awards, Settings and Co-op
 - Responsive menu and modal layouts for narrow windows and smaller displays
 - Main menu with an animated 3D character preview
 - Four selectable runner looks with unlockable outfits
