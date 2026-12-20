@@ -7,11 +7,13 @@ const MenuUI = preload("res://scripts/menu_ui.gd")
 const SaveData = preload("res://scripts/save_data.gd")
 const MusicPlayer = preload("res://scripts/music_player.gd")
 const SoundManager = preload("res://scripts/sound_manager.gd")
+const NetworkManager = preload("res://scripts/network_manager.gd")
 
 var save_data: RefCounted
 var menu_ui: CanvasLayer
 var music_player: Node
 var sound_manager: Node
+var network_manager: Node
 var gameplay_root: Node3D
 var player: CharacterBody3D
 var track: Node3D
@@ -29,10 +31,20 @@ func _ready() -> void:
 	add_child(music_player)
 	sound_manager = SoundManager.new()
 	add_child(sound_manager)
+	network_manager = NetworkManager.new()
+	add_child(network_manager)
+	network_manager.connection_status_changed.connect(_on_network_status_changed)
+	network_manager.peer_count_changed.connect(_on_peer_count_changed)
+	network_manager.connection_failed.connect(_on_network_connection_failed)
+	network_manager.run_started.connect(_on_shared_run_started)
+	network_manager.run_ended.connect(_on_shared_run_ended)
 	menu_ui = MenuUI.new()
 	add_child(menu_ui)
 	menu_ui.setup(save_data)
 	menu_ui.play_requested.connect(_start_run)
+	menu_ui.host_room_requested.connect(_host_room)
+	menu_ui.join_room_requested.connect(_join_room)
+	menu_ui.disconnect_room_requested.connect(_disconnect_room)
 	menu_ui.settings_changed.connect(_apply_settings)
 	_apply_settings(
 		bool(save_data.get_setting("music", true)),
@@ -54,7 +66,10 @@ func _process(delta: float) -> void:
 	hud.set_values(int(distance), coins, best_distance)
 	track.update_ahead(player.global_position.z)
 
-func _start_run() -> void:
+func _start_run(announce_to_room: bool = true) -> void:
+	if announce_to_room and network_manager.is_connected and not network_manager.is_host:
+		menu_ui.set_network_status("Waiting for the room host to start the run.")
+		return
 	if is_instance_valid(gameplay_root):
 		gameplay_root.queue_free()
 	gameplay_root = Node3D.new()
@@ -69,6 +84,7 @@ func _start_run() -> void:
 	player.position = Vector3(0, 0.05, -2)
 	gameplay_root.add_child(player)
 	var skin_id: String = str(save_data.get_selected_skin())
+	network_manager.set_local_skin(skin_id)
 	var skin: Dictionary = SaveData.SKINS.get(skin_id, SaveData.SKINS["runner"])
 	player.apply_skin(skin["jacket"], skin["accent"])
 	player.coin_collected.connect(_on_coin_collected)
@@ -79,6 +95,8 @@ func _start_run() -> void:
 	hud.set_values(0, 0, best_distance)
 	hud.set_powerup("")
 	menu_ui.hide_menu()
+	if announce_to_room and network_manager.is_host:
+		network_manager.start_shared_run()
 
 func _setup_environment() -> void:
 	var world := WorldEnvironment.new()
@@ -122,6 +140,8 @@ func _on_player_crashed() -> void:
 	game_over = true
 	sound_manager.play_effect("crash")
 	var final_distance := int(distance)
+	if network_manager.is_host:
+		network_manager.finish_shared_run(final_distance)
 	save_data.save_run(final_distance, coins)
 	best_distance = save_data.get_best_distance()
 	hud.set_values(final_distance, coins, best_distance)
@@ -140,3 +160,45 @@ func _apply_settings(music_enabled: bool, sound_enabled: bool, quality: String) 
 			get_viewport().msaa_3d = Viewport.MSAA_4X
 		_:
 			get_viewport().msaa_3d = Viewport.MSAA_2X
+
+func _host_room(port: int) -> void:
+	var error: Error = network_manager.host_room(port)
+	if error == OK:
+		menu_ui.set_network_status("Room hosted · waiting for friends", network_manager.get_invite_code())
+	else:
+		menu_ui.set_network_status("Could not host room (error %d)." % error)
+
+func _join_room(address: String, port: int) -> void:
+	var error: Error = network_manager.join_room(address, port)
+	if error != OK:
+		menu_ui.set_network_status("Could not join room (error %d)." % error)
+
+func _disconnect_room() -> void:
+	network_manager.disconnect_room()
+	menu_ui.set_network_status("Not connected")
+
+func _on_network_status_changed(message: String) -> void:
+	var invite := network_manager.get_invite_code() if network_manager.is_host else ""
+	menu_ui.set_network_status(message, invite)
+
+func _on_peer_count_changed(count: int) -> void:
+	if network_manager.is_host:
+		menu_ui.set_network_status("Room hosted · %d/4 players" % count, network_manager.get_invite_code())
+
+func _on_network_connection_failed(message: String) -> void:
+	menu_ui.set_network_status(message)
+
+func _on_shared_run_started() -> void:
+	if not network_manager.is_host and not is_instance_valid(player):
+		_start_run(false)
+
+func _on_shared_run_ended(host_distance: int) -> void:
+	if network_manager.is_host or game_over or not is_instance_valid(player):
+		return
+	game_over = true
+	player.alive = false
+	var final_distance := maxi(0, host_distance)
+	save_data.save_run(final_distance, coins)
+	best_distance = save_data.get_best_distance()
+	hud.set_values(final_distance, coins, best_distance)
+	menu_ui.show_results(final_distance, coins, best_distance, save_data.get_coins())
