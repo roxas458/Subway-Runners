@@ -38,6 +38,9 @@ var last_host_address := ""
 var reconnecting := false
 var reconnect_timer := 0.0
 var reconnect_attempts := 0
+var directory_request: HTTPRequest
+var directory_url := ""
+var pending_room_code := ""
 var current_world_seed := 0
 var local_ready := false
 var lobby_all_ready := false
@@ -55,6 +58,11 @@ func _ready() -> void:
 	multiplayer.connected_to_server.connect(_on_connected_to_server)
 	multiplayer.connection_failed.connect(_on_connection_failed)
 	multiplayer.server_disconnected.connect(_on_server_disconnected)
+	directory_url = str(ProjectSettings.get_setting("application/config/online_directory_url", OS.get_environment("SUBWAY_RUNNERS_DIRECTORY_URL"))).trim_suffix("/")
+	directory_request = HTTPRequest.new()
+	directory_request.timeout = 8.0
+	add_child(directory_request)
+	directory_request.request_completed.connect(_on_room_lookup_completed)
 
 func host_room(port: int = DEFAULT_PORT) -> Error:
 	disconnect_room()
@@ -81,9 +89,28 @@ func join_room(address: String, port: int = DEFAULT_PORT) -> Error:
 	last_host_address = address.strip_edges()
 	reconnect_attempts = 0
 	reconnecting = false
-	var clean_address := last_host_address
+	if last_host_address.is_empty():
+		connection_failed.emit("Enter a host address or six-character room code.")
+		return ERR_INVALID_PARAMETER
+	var code_pattern := RegEx.new()
+	code_pattern.compile("^[A-HJ-NP-Z2-9]{6}$")
+	if code_pattern.search(last_host_address):
+		if directory_url.is_empty():
+			connection_failed.emit("Room-code lookup is not configured in this build.")
+			return ERR_UNCONFIGURED
+		pending_room_code = last_host_address.to_upper()
+		var lookup_error := directory_request.request(directory_url + "/v1/rooms/" + pending_room_code)
+		if lookup_error != OK:
+			pending_room_code = ""
+			connection_failed.emit("Could not start room-code lookup (error %d)." % lookup_error)
+			return lookup_error
+		connection_status_changed.emit("Looking up room %s…" % pending_room_code)
+		return OK
+	return _connect_to_address(last_host_address, port)
+
+func _connect_to_address(address: String, port: int) -> Error:
+	var clean_address := address.strip_edges()
 	if clean_address.is_empty():
-		connection_failed.emit("Enter the host IP address.")
 		return ERR_INVALID_PARAMETER
 	peer = ENetMultiplayerPeer.new()
 	room_port = clampi(port, 1024, 65535)
@@ -98,6 +125,27 @@ func join_room(address: String, port: int = DEFAULT_PORT) -> Error:
 	local_ready = false
 	connection_status_changed.emit("Connecting to %s:%d…" % [clean_address, room_port])
 	return OK
+
+func _on_room_lookup_completed(_result: int, response_code: int, _headers: PackedStringArray, body: PackedByteArray) -> void:
+	var requested_code := pending_room_code
+	pending_room_code = ""
+	if requested_code.is_empty():
+		return
+	if response_code != 200:
+		connection_failed.emit("Room %s was not found or has expired." % requested_code)
+		return
+	var parsed = JSON.parse_string(body.get_string_from_utf8())
+	if not parsed is Dictionary:
+		connection_failed.emit("The room directory returned an invalid response.")
+		return
+	var host := str(parsed.get("host", "")).strip_edges()
+	var port := int(parsed.get("port", DEFAULT_PORT))
+	if host.is_empty() or port < 1024 or port > 65535:
+		connection_failed.emit("The room directory returned an invalid server address.")
+		return
+	last_host_address = host
+	room_port = port
+	_connect_to_address(host, port)
 
 func disconnect_room() -> void:
 	if multiplayer.multiplayer_peer != null:
