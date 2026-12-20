@@ -293,7 +293,7 @@ func _shop_skin_action(skin_id: String) -> void:
 
 func _open_coop_preview() -> void:
 	_clear_modal()
-	var content := _modal_content("CO-OP RUNS", "Host a room or join a friend using their invite address.")
+	var content := _modal_content("CO-OP RUNS", "Host a room or join with a six-character online room code or direct IP.")
 	network_status_label = _label("Not connected", 14, Color(0.58, 0.84, 0.96))
 	content.add_child(network_status_label)
 	lobby_state_label = _label("Lobby · waiting for players", 13, Color(0.62, 0.88, 0.76))
@@ -322,7 +322,7 @@ func _open_coop_preview() -> void:
 	var divider_label := _label("OR JOIN A FRIEND", 13, Color(0.55, 0.76, 0.87))
 	content.add_child(divider_label)
 	address_input = LineEdit.new()
-	address_input.placeholder_text = "Host IP address (e.g. 192.168.1.20)"
+	address_input.placeholder_text = "Room code or host IP address"
 	address_input.custom_minimum_size = Vector2(0, 42)
 	content.add_child(address_input)
 	var join_button := _button("JOIN ROOM", Vector2(190, 48))
@@ -331,7 +331,7 @@ func _open_coop_preview() -> void:
 	var disconnect_button := _button("DISCONNECT", Vector2(160, 40))
 	disconnect_button.pressed.connect(func(): disconnect_room_requested.emit())
 	content.add_child(disconnect_button)
-	content.add_child(_label("LAN/direct IP in this version. Internet play may require port forwarding.", 11, Color(0.58, 0.68, 0.78)))
+	content.add_child(_label("Room codes require the configured online directory and a reachable dedicated UDP server.", 11, Color(0.58, 0.68, 0.78)))
 	_add_close_button(content)
 	lobby_opened.emit()
 
