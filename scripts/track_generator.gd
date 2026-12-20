@@ -179,6 +179,8 @@ func _make_multimesh(mesh: Mesh, material: Material, positions: Array) -> MultiM
 
 func _create_track_objects(segment: Node3D, segment_z: float, segment_rng: RandomNumberGenerator, difficulty: Dictionary, event_id: String) -> void:
 	if absf(segment_z) < SEGMENT_LENGTH * 2.0:
+		segment.set_meta("safe_lane", 1)
+		last_safe_lane = 1
 		_create_coin_line(segment)
 		return
 
@@ -187,6 +189,7 @@ func _create_track_objects(segment: Node3D, segment_z: float, segment_rng: Rando
 		if absi(lane - last_safe_lane) <= 1:
 			safe_candidates.append(lane)
 	var safe_lane := safe_candidates[segment_rng.randi_range(0, safe_candidates.size() - 1)]
+	segment.set_meta("safe_lane", safe_lane)
 	last_safe_lane = safe_lane
 	var obstacle_count := int(difficulty.get("obstacle_count", 1))
 	if event_id == "maintenance":
