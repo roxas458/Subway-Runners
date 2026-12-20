@@ -11,7 +11,9 @@ var skin_material: StandardMaterial3D
 var shoe_material: StandardMaterial3D
 var dust_particles: CPUParticles3D
 var bone_ids := {}
+var target_bone_rotations := {}
 var style_accessories := {}
+var pose_blend_speed := 14.0
 
 func _ready() -> void:
 	_build_model()
@@ -22,6 +24,7 @@ func _process(delta: float) -> void:
 		return
 	var phase := run_time * 11.5
 	var swing := sin(phase) * 0.62
+	target_bone_rotations.clear()
 	match mode:
 		"run":
 			_pose("left_thigh", Vector3(swing, 0, 0))
@@ -66,13 +69,12 @@ func _process(delta: float) -> void:
 			_pose("left_forearm", Vector3(-0.5, 0, 0))
 			_pose("right_forearm", Vector3(-0.5, 0, 0))
 			dust_particles.emitting = false
+	_apply_pose_blend(delta)
 
 func set_mode(next_mode: String) -> void:
 	if mode == next_mode:
 		return
 	mode = next_mode
-	if mode == "run":
-		_reset_pose()
 
 func apply_skin(jacket_color: Color, accent_color: Color) -> void:
 	if is_instance_valid(jacket_material):
@@ -261,11 +263,15 @@ func _attachment(bone_name: String) -> BoneAttachment3D:
 
 func _pose(bone_name: String, euler: Vector3) -> void:
 	if bone_ids.has(bone_name):
-		skeleton.set_bone_pose_rotation(int(bone_ids[bone_name]), Quaternion.from_euler(euler))
+		target_bone_rotations[bone_name] = Quaternion.from_euler(euler)
 
-func _reset_pose() -> void:
+func _apply_pose_blend(delta: float) -> void:
+	var blend := clampf(delta * pose_blend_speed, 0.0, 1.0)
 	for bone_name in bone_ids:
-		skeleton.set_bone_pose_rotation(int(bone_ids[bone_name]), Quaternion.IDENTITY)
+		var bone_index := int(bone_ids[bone_name])
+		var target: Quaternion = target_bone_rotations.get(bone_name, Quaternion.IDENTITY)
+		var current: Quaternion = skeleton.get_bone_pose_rotation(bone_index)
+		skeleton.set_bone_pose_rotation(bone_index, current.slerp(target, blend))
 
 func _material(color: Color, roughness_value: float) -> StandardMaterial3D:
 	var material := StandardMaterial3D.new()
