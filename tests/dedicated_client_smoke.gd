@@ -26,6 +26,7 @@ func _run() -> void:
 	runner.network_authoritative = true
 	main.add_child(runner)
 	manager.set_local_skin("runner")
+	manager.set("last_host_address", "127.0.0.1")
 	manager.authoritative_state_received.connect(_on_authoritative_state)
 	manager.connection_failed.connect(_on_connection_failed)
 	var error: Error = manager.call("_connect_to_address", "127.0.0.1", port, true)
@@ -42,6 +43,17 @@ func _run() -> void:
 		_fail("No authoritative state snapshot received.")
 		return
 	print("CLIENT_AUTH_STATE_OK id=%s peer=%d" % [client_id, manager.local_peer_id])
+	if client_id == "1":
+		var token_before := str(manager.get("resume_token"))
+		if token_before.is_empty():
+			_fail("Server did not issue a resume token.")
+			return
+		manager.call("_schedule_reconnect", "CI reconnect test")
+		await create_timer(4.0).timeout
+		if not manager.room_active or str(manager.get("resume_token")) != token_before:
+			_fail("Dedicated match session did not resume with its original token.")
+			return
+		print("CLIENT_RESUME_OK id=%s peer=%d" % [client_id, manager.local_peer_id])
 	manager.disconnect_room()
 	quit(0)
 
