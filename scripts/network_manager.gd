@@ -28,6 +28,7 @@ var ready_states: Dictionary = {}
 var claimed_coins: Dictionary = {}
 var current_world_seed := 0
 var local_ready := false
+var lobby_all_ready := false
 var crashed_peers: Dictionary = {}
 
 func _ready() -> void:
@@ -123,6 +124,15 @@ func set_local_ready(value: bool) -> void:
 	else:
 		rpc_id(1, "server_set_ready", value)
 
+func get_player_count() -> int:
+	return remote_runners.size() + 1 if room_active else 1
+
+func is_lobby_all_ready() -> bool:
+	return lobby_all_ready
+
+func is_coin_claimed(coin_id: String) -> bool:
+	return claimed_coins.has(coin_id)
+
 func can_start_run() -> bool:
 	if not room_active or not is_host:
 		return false
@@ -138,7 +148,8 @@ func _publish_lobby_state() -> void:
 			ready_ids.append(int(peer_id))
 	var total := multiplayer.get_peers().size() + 1 if is_host else maxi(1, ready_states.size())
 	var summary := "Lobby · %d/4 players · %d ready" % [total, ready_ids.size()]
-	lobby_state_changed.emit(summary, can_start_run())
+	lobby_all_ready = can_start_run()
+	lobby_state_changed.emit(summary, lobby_all_ready)
 	if is_host:
 		rpc("client_lobby_state", ready_ids, total)
 
@@ -266,6 +277,7 @@ func client_lobby_state(ready_ids: PackedInt32Array, total_players: int) -> void
 	var ready_count := ready_ids.size()
 	var summary := "Lobby · %d/4 players · %d ready" % [total_players, ready_count]
 	var can_start := ready_count == total_players
+	lobby_all_ready = can_start
 	lobby_state_changed.emit(summary, can_start)
 
 @rpc("any_peer", "call_remote", "unreliable")
@@ -275,6 +287,7 @@ func server_receive_state(position: Vector3, yaw: float) -> void:
 	var sender_id := multiplayer.get_remote_sender_id()
 	if sender_id <= 1 or not multiplayer.get_peers().has(sender_id):
 		return
+	client_update_remote(sender_id, position, yaw)
 	rpc("client_update_remote", sender_id, position, yaw)
 
 @rpc("any_peer", "call_remote", "reliable")
