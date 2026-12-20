@@ -17,6 +17,8 @@ var alive := true
 var visual: Node3D
 var camera: Camera3D
 var body_shape: CollisionShape3D
+var touch_start := Vector2.ZERO
+var touch_active := false
 
 func _ready() -> void:
 	name = "Runner"
@@ -25,6 +27,30 @@ func _ready() -> void:
 	collision_mask = 1
 	_build_character()
 	_build_camera()
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventScreenTouch:
+		if event.pressed:
+			touch_start = event.position
+			touch_active = true
+		else:
+			if touch_active:
+				_handle_swipe(event.position - touch_start)
+			touch_active = false
+
+func _handle_swipe(delta: Vector2) -> void:
+	if absf(delta.x) > absf(delta.y) and absf(delta.x) > 42.0:
+		if delta.x < 0.0:
+			lane = maxi(0, lane - 1)
+		else:
+			lane = mini(2, lane + 1)
+	elif delta.y < -48.0:
+		if is_on_floor() and not sliding:
+			velocity.y = JUMP_VELOCITY
+			visual.set_mode("jump")
+	elif delta.y > 48.0:
+		if is_on_floor() and not sliding:
+			_start_slide()
 
 func _physics_process(delta: float) -> void:
 	if not alive:
