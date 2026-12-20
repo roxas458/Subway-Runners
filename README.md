@@ -42,12 +42,14 @@ This project is independent and does not contain Subway Surfers source code, cha
 - Host-broadcast run start and end events
 - Shared magnet, shield and boost pickup claims; only the winning collector receives the effect
 - Per-player distance and coin result replication with a co-op results panel
-- Validated movement snapshots carrying position, velocity, lane, animation mode and active power-up timer
-- Bounded interpolation for remote runner movement
-- Limited automatic reconnect attempts after an interrupted client connection
-- Headless dedicated ENet match-server scene
-- HTTP room directory with six-character room codes and expiring room leases
-- Peer disconnect cleanup and lobby roster refresh
+- Dedicated-server authoritative lane movement, jump and slide simulation
+- Server-side CharacterBody3D physics against the same seeded obstacle and train track
+- Server-validated coin and power-up collection with authoritative score ownership
+- Server-owned crash detection and final run results
+- Position, velocity, lane, animation and power-up state snapshots with client reconciliation
+- Six-character online room-code lookup through a hosted HTTP directory
+- Per-player reconnect tokens with a 30-second session-resume window
+- Automatic room-directory registration retry and periodic room lease renewal
 
 ## Run locally
 
@@ -85,7 +87,7 @@ The dedicated server uses the same multiplayer node path as the game client and 
 
     godot --headless --path . res://scenes/dedicated_server.tscn -- --port=27015
 
-The server accepts up to four game clients. It coordinates player registration, lobby readiness, shared world seeds, movement snapshots, unique coin and power-up claims, crash state, and run results.
+The server accepts up to four game clients. It creates a deterministic copy of the track, simulates each runner with a server-side CharacterBody3D, checks collisions against generated hazards and trains, validates pickup distance, and owns coin totals, power-up timers, crash state and final results. Clients submit lane/jump/slide inputs rather than authoritative transforms. The server sends correction snapshots to each player and interpolated state to the other clients. Disconnected clients can resume their in-memory session for up to 30 seconds using a server-issued resume token.
 
 For a public server, expose the configured UDP port and set these environment variables:
 
@@ -97,15 +99,15 @@ For a public server, expose the configured UDP port and set these environment va
 
 The dependency-free matchmaking directory is in online-service/. It creates six-character codes, resolves them to a dedicated server's public host and UDP port, and expires stale rooms unless the server renews its lease.
 
-Deploy the directory using the repository's render.yaml, then set the game project's application/config/online_directory_url setting to the deployed HTTPS URL. Dedicated servers register themselves when ONLINE_DIRECTORY_URL, PUBLIC_HOST, and SERVER_KEY are present. Players can enter the six-character code in the CO-OP join field.
+The match directory is already deployed as a Render Web Service at https://subway-runners-match-directory.onrender.com. The game project is configured to use this endpoint. Dedicated servers register themselves when ONLINE_DIRECTORY_URL, PUBLIC_HOST, and SERVER_KEY are present. Players can enter the six-character code in the CO-OP join field.
 
-The directory is a rendezvous service only; it does not relay UDP game traffic. The dedicated game server still needs a reachable public UDP endpoint. The included directory uses an in-memory registry and is intended as a first online deployment, not a horizontally scaled production service.
+The directory is a rendezvous service only; it does not relay UDP game traffic. Render Web Services expose public HTTP traffic, not a public UDP game port, so the dedicated ENet server must run on a separate host that supports inbound UDP. Configure that host with ONLINE_DIRECTORY_URL, PUBLIC_HOST, SERVER_KEY and an open UDP port. The SERVER_KEY is stored as a secret environment variable in Render; copy it securely into the dedicated server host's environment without committing it to the repository.
 
-The dedicated server validates and relays player snapshots, shared item claims, crash events and results. Character movement and obstacle collision are still simulated by each game client; this milestone does not yet implement authoritative server-side physics, collision rollback or lag compensation. Reconnection is limited to a few retries and does not restore an already-running match.
+The directory uses an in-memory room registry. Render's free web service can sleep when idle, and room records expire unless the dedicated server renews its lease. This is an initial online deployment, not a horizontally scaled production matchmaking cluster.
 
 ## Validation
 
-GitHub Actions checks Godot 4.3 project import, main-scene startup, dedicated-server startup, and the matchmaking service's Node.js syntax. These checks do not prove internet connectivity or replace four-device multiplayer testing. Device-specific visual, touch, reconnect, high-latency, and public-network testing remain outstanding.
+GitHub Actions checks Godot 4.3 project import, main-scene startup, dedicated-server startup, and the matchmaking service API. Automated CI is not a substitute for real four-device testing. Public UDP connectivity, device input, session resume under packet loss, and high-latency behavior still require multi-device validation.
 
 ## License
 
