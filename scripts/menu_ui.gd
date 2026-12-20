@@ -2,6 +2,9 @@ extends CanvasLayer
 ## Responsive main menu, character selection, cosmetics shop, settings and results.
 
 signal play_requested
+signal host_room_requested(port: int)
+signal join_room_requested(address: String, port: int)
+signal disconnect_room_requested
 signal settings_changed(music_enabled: bool, sound_enabled: bool, quality: String)
 
 const RunnerVisual = preload("res://scripts/runner_visual.gd")
@@ -26,6 +29,10 @@ var skin_ids: Array[String] = ["runner", "neon", "sunset", "forest"]
 var music_toggle: CheckButton
 var sound_toggle: CheckButton
 var quality_option: OptionButton
+var network_status_label: Label
+var invite_code_label: Label
+var address_input: LineEdit
+var port_input: SpinBox
 
 func _ready() -> void:
 	layer = 20
@@ -279,13 +286,44 @@ func _shop_skin_action(skin_id: String) -> void:
 
 func _open_coop_preview() -> void:
 	_clear_modal()
-	var content := _modal_content("CO-OP RUNS", "Cooperative play is being prepared for the next networking milestone.")
-	content.add_child(_label("PLANNED FOR 2–4 PLAYERS", 19, Color(0.38, 0.82, 1.0)))
-	content.add_child(_label("• Private rooms and invite codes", 15, Color.WHITE))
-	content.add_child(_label("• Shared runs and synchronized distance", 15, Color.WHITE))
-	content.add_child(_label("• Friend lobby and ready status", 15, Color.WHITE))
-	content.add_child(_label("Online play is not active in this version.", 13, Color(0.62, 0.72, 0.82)))
+	var content := _modal_content("CO-OP RUNS", "Host a room or join a friend using their invite address.")
+	network_status_label = _label("Not connected", 14, Color(0.58, 0.84, 0.96))
+	content.add_child(network_status_label)
+	invite_code_label = _label("Invite code appears here after hosting.", 13, Color(1.0, 0.78, 0.24))
+	invite_code_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	content.add_child(invite_code_label)
+	var port_row := HBoxContainer.new()
+	content.add_child(port_row)
+	port_row.add_child(_label("Port", 14, Color.WHITE))
+	port_input = SpinBox.new()
+	port_input.min_value = 1024
+	port_input.max_value = 65535
+	port_input.value = 27015
+	port_input.custom_minimum_size = Vector2(130, 40)
+	port_row.add_child(port_input)
+	var host_button := _button("HOST ROOM", Vector2(190, 48), true)
+	host_button.pressed.connect(func(): host_room_requested.emit(int(port_input.value)))
+	content.add_child(host_button)
+	var divider_label := _label("OR JOIN A FRIEND", 13, Color(0.55, 0.76, 0.87))
+	content.add_child(divider_label)
+	address_input = LineEdit.new()
+	address_input.placeholder_text = "Host IP address (e.g. 192.168.1.20)"
+	address_input.custom_minimum_size = Vector2(0, 42)
+	content.add_child(address_input)
+	var join_button := _button("JOIN ROOM", Vector2(190, 48))
+	join_button.pressed.connect(func(): join_room_requested.emit(address_input.text.strip_edges(), int(port_input.value)))
+	content.add_child(join_button)
+	var disconnect_button := _button("DISCONNECT", Vector2(160, 40))
+	disconnect_button.pressed.connect(func(): disconnect_room_requested.emit())
+	content.add_child(disconnect_button)
+	content.add_child(_label("LAN/direct IP in this version. Internet play may require port forwarding.", 11, Color(0.58, 0.68, 0.78)))
 	_add_close_button(content)
+
+func set_network_status(message: String, invite_code: String = "") -> void:
+	if is_instance_valid(network_status_label):
+		network_status_label.text = message
+	if is_instance_valid(invite_code_label) and not invite_code.is_empty():
+		invite_code_label.text = "INVITE  %s" % invite_code
 
 func _open_settings() -> void:
 	_clear_modal()
