@@ -16,7 +16,7 @@ func _ready() -> void:
 	track = TrackGenerator.new()
 	add_child(track)
 	player = PlayerController.new()
-	player.position = Vector3(0, 0.05, 2)
+	player.position = Vector3(0, 0.05, -2)
 	add_child(player)
 	player.coin_collected.connect(_on_coin_collected)
 	player.crashed.connect(_on_player_crashed)
