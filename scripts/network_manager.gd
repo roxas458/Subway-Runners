@@ -302,12 +302,8 @@ func server_request_coin_claim(coin_id: String) -> void:
 func _accept_coin_claim(collector_id: int, coin_id: String) -> void:
 	if claimed_coins.has(coin_id):
 		return
-	var found_coin := false
-	for coin in get_tree().get_nodes_in_group("coins"):
-		if is_instance_valid(coin) and str(coin.get("network_id")) == coin_id:
-			found_coin = true
-			break
-	if not found_coin:
+	var coin_parts := coin_id.split("-")
+	if coin_parts.size() != 2 or not coin_parts[0].is_valid_int() or not coin_parts[1].is_valid_int():
 		return
 	claimed_coins[coin_id] = collector_id
 	rpc("client_coin_claimed", coin_id, collector_id)
