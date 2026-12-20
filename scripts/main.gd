@@ -139,9 +139,11 @@ func _setup_environment() -> void:
 	add_child(sun_light)
 
 func _on_coin_collected(_coin_id: String) -> void:
-	coins += 1
+	coins = game_session.coins
+	distance = game_session.distance
 	sound_manager.play_effect("coin")
-	hud.set_values(int(distance), coins, best_distance)
+	if is_instance_valid(hud):
+		hud.set_values(int(distance), coins, best_distance)
 
 func _on_shared_powerup_claimed(_powerup_id: String, collector_id: int, kind: String) -> void:
 	if collector_id == network_manager.local_peer_id and is_instance_valid(player) and player.alive:
@@ -160,6 +162,7 @@ func _on_shared_coin_claimed(_coin_id: String, collector_id: int) -> void:
 	if collector_id != network_manager.local_peer_id:
 		return
 	coins += 1
+	game_session.coins = coins
 	sound_manager.play_effect("coin")
 	if is_instance_valid(hud):
 		hud.set_values(int(distance), coins, best_distance)
@@ -199,6 +202,7 @@ func _on_player_crashed() -> void:
 	game_session.finish_run()
 	save_data.save_run(final_distance, coins)
 	best_distance = save_data.get_best_distance()
+	game_session.best_distance = best_distance
 	hud.set_values(final_distance, coins, best_distance)
 	hud.show_game_over(final_distance, best_distance)
 	menu_ui.show_results(final_distance, coins, best_distance, save_data.get_coins(), network_manager.player_results)
@@ -270,6 +274,7 @@ func _on_shared_run_ended(host_distance: int) -> void:
 	network_manager.submit_run_result(final_distance, coins)
 	save_data.save_run(final_distance, coins)
 	best_distance = save_data.get_best_distance()
+	game_session.best_distance = best_distance
 	hud.set_values(final_distance, coins, best_distance)
 	menu_ui.show_results(final_distance, coins, best_distance, save_data.get_coins(), network_manager.player_results)
 
