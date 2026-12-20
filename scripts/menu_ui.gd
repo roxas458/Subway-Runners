@@ -21,6 +21,7 @@ var preview_container: SubViewportContainer
 var action_grid: GridContainer
 var modal_panel: PanelContainer
 var result_panel: PanelContainer
+var coop_results_label: Label
 var coin_label: Label
 var skin_name_label: Label
 var skin_status_label: Label
@@ -436,7 +437,7 @@ func hide_menu() -> void:
 	modal_panel.hide()
 	result_panel.hide()
 
-func show_results(distance: int, earned: int, best: int, total_coins: int) -> void:
+func show_results(distance: int, earned: int, best: int, total_coins: int, coop_results: Dictionary = {}) -> void:
 	menu_root.hide()
 	modal_panel.hide()
 	result_panel.show()
@@ -457,6 +458,10 @@ func show_results(distance: int, earned: int, best: int, total_coins: int) -> vo
 	column.add_child(_label("COINS EARNED   +%d" % earned, 20, Color(1.0, 0.78, 0.24)))
 	column.add_child(_label("PERSONAL BEST   %d m" % best, 16, Color(0.68, 0.82, 0.94)))
 	column.add_child(_label("WALLET   %d ◉" % total_coins, 15, Color(0.9, 0.92, 0.96)))
+	coop_results_label = _label("", 13, Color(0.70, 0.86, 0.96))
+	coop_results_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	column.add_child(coop_results_label)
+	set_coop_results(coop_results)
 	var again := _button("▶  RUN AGAIN", Vector2(260, 52), true)
 	again.pressed.connect(func():
 		result_panel.hide()
@@ -466,6 +471,17 @@ func show_results(distance: int, earned: int, best: int, total_coins: int) -> vo
 	var home := _button("MAIN MENU", Vector2(260, 46))
 	home.pressed.connect(show_menu)
 	column.add_child(home)
+
+func set_coop_results(results: Dictionary) -> void:
+	if not is_instance_valid(coop_results_label) or results.is_empty():
+		return
+	var peer_ids: Array = results.keys()
+	peer_ids.sort()
+	var rows := PackedStringArray(["CO-OP RESULTS"])
+	for peer_id in peer_ids:
+		var result: Dictionary = results[peer_id]
+		rows.append("PLAYER %s  ·  %d m  ·  %d coins" % [str(peer_id), int(result.get("distance", 0)), int(result.get("coins", 0))])
+	coop_results_label.text = "\n".join(rows)
 
 func _add_glow(parent: Control, anchor: Vector2, extent: Vector2, tint: Color) -> void:
 	var glow := ColorRect.new()
