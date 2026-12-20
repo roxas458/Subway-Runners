@@ -3,11 +3,13 @@ extends Area3D
 
 var powerup_type := "magnet"
 var collected := false
+var base_height := 1.35
 
 func configure(kind: String) -> void:
 	powerup_type = kind
 
 func _ready() -> void:
+	base_height = position.y
 	add_to_group("powerups")
 	collision_layer = 4
 	collision_mask = 1
@@ -41,7 +43,7 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
 	rotate_y(delta * 2.8)
-	position.y += sin(Time.get_ticks_msec() * 0.003) * delta * 0.18
+	position.y = base_height + sin(Time.get_ticks_msec() * 0.003) * 0.16
 
 func _on_body_entered(body: Node3D) -> void:
 	if collected or not body.is_in_group("players"):
