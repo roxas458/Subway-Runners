@@ -102,7 +102,6 @@ func _physics_process(delta: float) -> void:
 			if shield_charges > 0 or shield_time > 0.0:
 				shield_charges = 0
 				shield_time = 0.0
-				displayed_powerup = ""
 				powerup_changed.emit("shield_used", 0.0)
 				if collider is Node:
 					collider.queue_free()
