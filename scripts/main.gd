@@ -42,7 +42,11 @@ func _ready() -> void:
 	menu_ui.show_menu()
 
 func _process(delta: float) -> void:
-	if game_over or not is_instance_valid(player):
+	if game_over:
+		if Input.is_action_just_pressed("restart"):
+			_start_run()
+		return
+	if not is_instance_valid(player):
 		return
 	distance += player.forward_speed * delta
 	var speed_level := 13.0 + minf(distance / 180.0, 7.0)
