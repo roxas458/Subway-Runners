@@ -148,7 +148,7 @@ func _publish_lobby_state() -> void:
 			ready_ids.append(int(peer_id))
 	var total := multiplayer.get_peers().size() + 1 if is_host else maxi(1, ready_states.size())
 	var summary := "Lobby · %d/4 players · %d ready" % [total, ready_ids.size()]
-	var roster_text := _build_lobby_roster_text()
+	var roster_text := get_lobby_roster_text()
 	lobby_all_ready = can_start_run()
 	lobby_state_changed.emit(summary, lobby_all_ready, roster_text)
 	if is_host:
@@ -273,7 +273,7 @@ func server_set_ready(value: bool) -> void:
 	ready_states[sender_id] = value
 	_publish_lobby_state()
 
-func _build_lobby_roster_text() -> String:
+func get_lobby_roster_text() -> String:
 	var peer_ids: Array = ready_states.keys()
 	peer_ids.sort()
 	var lines: PackedStringArray = []
