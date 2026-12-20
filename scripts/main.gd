@@ -1,8 +1,6 @@
 extends Node3D
 
-const PlayerController = preload("res://scripts/player_controller.gd")
-const TrackGenerator = preload("res://scripts/track_generator.gd")
-const GameHud = preload("res://scripts/hud.gd")
+const GameSession = preload("res://scripts/session/game_session.gd")
 const MenuUI = preload("res://scripts/menu_ui.gd")
 const SaveData = preload("res://scripts/save_data.gd")
 const MusicPlayer = preload("res://scripts/music_player.gd")
@@ -14,6 +12,7 @@ var menu_ui: CanvasLayer
 var music_player: Node
 var sound_manager: Node
 var network_manager: Node
+var game_session: Node
 var gameplay_root: Node3D
 var player: CharacterBody3D
 var track: Node3D
@@ -29,6 +28,13 @@ func _ready() -> void:
 	save_data = SaveData.new()
 	ModuleRegistry.register_service(&"profile", save_data)
 	best_distance = save_data.get_best_distance()
+	game_session = GameSession.new()
+	add_child(game_session)
+	game_session.configure(self, save_data, null)
+	ModuleRegistry.register_service(&"session", game_session)
+	game_session.runner_crashed.connect(_on_player_crashed)
+	game_session.coin_collected.connect(_on_coin_collected)
+	game_session.powerup_changed.connect(_on_powerup_changed)
 	_setup_environment()
 	music_player = MusicPlayer.new()
 	add_child(music_player)
@@ -39,6 +45,7 @@ func _ready() -> void:
 	network_manager = NetworkManager.new()
 	add_child(network_manager)
 	ModuleRegistry.register_service(&"network", network_manager)
+	game_session.configure(self, save_data, network_manager)
 	network_manager.set_local_skin(str(save_data.get_selected_skin()))
 	network_manager.connection_status_changed.connect(_on_network_status_changed)
 	network_manager.peer_count_changed.connect(_on_peer_count_changed)
@@ -71,65 +78,33 @@ func _ready() -> void:
 	GameEvents.publish_module_changed("menu")
 
 func _process(delta: float) -> void:
-	if game_over:
+	if game_session == null:
+		return
+	if game_session.game_over:
 		if Input.is_action_just_pressed("restart"):
 			_start_run()
 		return
-	if not is_instance_valid(player):
-		return
-	if not network_manager.dedicated_server:
-		distance += player.forward_speed * delta
-		var speed_level := 13.0 + minf(distance / 180.0, 7.0)
-		player.set_base_speed(speed_level)
-	hud.set_values(int(distance), coins, best_distance)
-	track.update_ahead(player.global_position.z)
+	game_session.tick(delta)
+	_sync_session_references()
 
 func _start_run(announce_to_room: bool = true, shared_seed: int = 0) -> void:
-	if announce_to_room and network_manager.room_active and not network_manager.is_host:
-		menu_ui.set_network_status("Waiting for the room host to start the run.")
+	if not game_session.start_run(announce_to_room, shared_seed):
+		if announce_to_room and network_manager.room_active:
+			var message := "Waiting for the room host to start the run." if not network_manager.is_host else "Waiting for every player to be ready."
+			menu_ui.set_network_status(message)
 		return
-	if announce_to_room and network_manager.room_active and network_manager.is_host and not network_manager.can_start_run():
-		menu_ui.set_network_status("Waiting for every player to be ready.")
-		return
-	if is_instance_valid(gameplay_root):
-		gameplay_root.queue_free()
-	gameplay_root = Node3D.new()
-	gameplay_root.name = "Gameplay"
-	add_child(gameplay_root)
-	ModuleRegistry.register_service(&"gameplay_root", gameplay_root)
-	GameEvents.publish_module_changed("gameplay")
-	game_over = false
-	distance = 0.0
-	coins = 0
-	track = TrackGenerator.new()
-	var world_seed := shared_seed
-	if announce_to_room and network_manager.room_active and network_manager.is_host:
-		world_seed = randi_range(1, 2147483647)
-	track.world_seed = world_seed
-	gameplay_root.add_child(track)
-	ModuleRegistry.register_service(&"world", track)
-	player = PlayerController.new()
-	player.set("network_authoritative", network_manager.dedicated_server)
-	player.position = Vector3(0, 0.05, -2)
-	gameplay_root.add_child(player)
-	ModuleRegistry.register_service(&"player", player)
-	var skin_id: String = str(save_data.get_selected_skin())
-	network_manager.set_local_skin(skin_id)
-	var skin: Dictionary = SaveData.SKINS.get(skin_id, SaveData.SKINS["runner"])
-	player.apply_skin(skin["jacket"], skin["accent"])
-	player.apply_character_style(skin_id)
-	player.coin_collected.connect(_on_coin_collected)
-	player.crashed.connect(_on_player_crashed)
-	player.powerup_changed.connect(_on_powerup_changed)
-	hud = GameHud.new()
-	gameplay_root.add_child(hud)
-	ModuleRegistry.register_service(&"hud", hud)
-	hud.set_values(0, 0, best_distance)
-	hud.set_powerup("")
+	_sync_session_references()
 	menu_ui.hide_menu()
-	GameEvents.run_started.emit(world_seed)
-	if announce_to_room and network_manager.is_host and network_manager.room_active:
-		network_manager.start_shared_run(world_seed)
+
+func _sync_session_references() -> void:
+	gameplay_root = game_session.gameplay_root
+	player = game_session.player
+	track = game_session.track
+	hud = game_session.hud
+	distance = game_session.distance
+	coins = game_session.coins
+	game_over = game_session.game_over
+	best_distance = game_session.best_distance
 
 func _setup_environment() -> void:
 	var world := WorldEnvironment.new()
@@ -221,8 +196,8 @@ func _on_player_crashed() -> void:
 	network_manager.report_local_crash()
 	if network_manager.room_active:
 		network_manager.submit_run_result(final_distance, coins)
+	game_session.finish_run()
 	save_data.save_run(final_distance, coins)
-	GameEvents.run_finished.emit(final_distance, coins)
 	best_distance = save_data.get_best_distance()
 	hud.set_values(final_distance, coins, best_distance)
 	hud.show_game_over(final_distance, best_distance)
