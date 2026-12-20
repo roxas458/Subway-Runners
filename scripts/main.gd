@@ -181,7 +181,7 @@ func _disconnect_room() -> void:
 	menu_ui.set_network_status("Not connected")
 
 func _on_network_status_changed(message: String) -> void:
-	var invite := network_manager.get_invite_code() if network_manager.is_host else ""
+	var invite: String = network_manager.get_invite_code() if network_manager.is_host else ""
 	menu_ui.set_network_status(message, invite)
 
 func _on_peer_count_changed(count: int) -> void:
