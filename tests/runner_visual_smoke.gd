@@ -29,8 +29,10 @@ func _run() -> void:
 		visual.apply_character_style(skin_id)
 		visual.apply_skin(Color(0.2, 0.4, 0.7), Color(1.0, 0.7, 0.2))
 		await process_frame
-		var active_accessory := visual.get_node_or_null("MotionRoot/RunnerSkeleton/Head_" + skin_id + "_accessory")
-		var active_outfit := visual.get_node_or_null("MotionRoot/RunnerSkeleton/Spine_" + skin_id + "_outfit")
+		var style_accessories: Dictionary = visual.get("style_accessories")
+		var outfit_accessories: Dictionary = visual.get("outfit_accessories")
+		var active_accessory: Node3D = style_accessories.get(skin_id)
+		var active_outfit: Node3D = outfit_accessories.get(skin_id)
 		if not is_instance_valid(active_accessory) or not active_accessory.visible:
 			_fail("Character-specific head accessory is missing or hidden: " + skin_id)
 			return
