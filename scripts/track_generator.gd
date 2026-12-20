@@ -8,6 +8,7 @@ const TrainObstacle = preload("res://scripts/train_obstacle.gd")
 const CityBuilding = preload("res://scripts/city_building.gd")
 const Coin = preload("res://scripts/world_coin.gd")
 const Powerup = preload("res://scripts/powerup_pickup.gd")
+const CityTraffic = preload("res://scripts/city_traffic.gd")
 
 const TRACK_PALETTES := [Color(0.19, 0.22, 0.27), Color(0.24, 0.20, 0.18), Color(0.16, 0.24, 0.25), Color(0.22, 0.22, 0.29)]
 
@@ -98,6 +99,10 @@ func _create_city_block(segment: Node3D, segment_z: float) -> void:
 		segment.add_child(building)
 		building.configure(width, height, SEGMENT_LENGTH, palette[rng.randi_range(0, palette.size() - 1)], int(absf(segment_z) * 13.0) + int(side * 100.0))
 		_create_streetlight(segment, side)
+		if rng.randf() < 0.72:
+			var traffic := CityTraffic.new()
+			traffic.configure(int(absf(segment_z) * 29.0) + segment_index * 17, side)
+			segment.add_child(traffic)
 
 func _create_streetlight(segment: Node3D, side: float) -> void:
 	var pole := MeshInstance3D.new()
