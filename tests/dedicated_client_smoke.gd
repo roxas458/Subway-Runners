@@ -1,0 +1,55 @@
+extends SceneTree
+
+const NetworkManager = preload("res://scripts/network_manager.gd")
+const PlayerController = preload("res://scripts/player_controller.gd")
+
+var manager: Node
+var got_authoritative_state := false
+var client_id := "?"
+
+func _initialize() -> void:
+	call_deferred("_run")
+
+func _run() -> void:
+	var port := 27123
+	for argument in OS.get_cmdline_user_args():
+		if argument.begins_with("--port="):
+			port = clampi(int(argument.trim_prefix("--port=")), 1024, 65535)
+		if argument.begins_with("--client-id="):
+			client_id = argument.trim_prefix("--client-id=")
+	manager = NetworkManager.new()
+	root.add_child(manager)
+	var runner := PlayerController.new()
+	runner.network_authoritative = true
+	root.add_child(runner)
+	manager.set_local_skin("runner")
+	manager.authoritative_state_received.connect(_on_authoritative_state)
+	manager.connection_failed.connect(_on_connection_failed)
+	var error: Error = manager.call("_connect_to_address", "127.0.0.1", port, true)
+	if error != OK:
+		_fail("Could not start ENet client: %d" % error)
+		return
+	await create_timer(0.7).timeout
+	if not manager.room_active:
+		_fail("Client did not connect to the dedicated server.")
+		return
+	manager.set_local_ready(true)
+	await create_timer(2.5).timeout
+	if not got_authoritative_state:
+		_fail("No authoritative state snapshot received.")
+		return
+	print("CLIENT_AUTH_STATE_OK id=%s peer=%d" % [client_id, manager.local_peer_id])
+	manager.disconnect_room()
+	quit(0)
+
+func _on_authoritative_state(_distance: int, _coins: int) -> void:
+	got_authoritative_state = true
+
+func _on_connection_failed(message: String) -> void:
+	push_warning("Client %s connection message: %s" % [client_id, message])
+
+func _fail(message: String) -> void:
+	push_error("CLIENT_SMOKE_FAILED id=%s: %s" % [client_id, message])
+	if is_instance_valid(manager):
+		manager.disconnect_room()
+	quit(1)
