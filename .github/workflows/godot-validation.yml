@@ -95,6 +95,56 @@ jobs:
           grep "CLIENT_RESUME_OK id=1" multiplayer-client-1.log
           grep "PLAYER_RECONNECTED" multiplayer-server.log
 
+      - name: Four-client high-latency and packet-loss smoke test
+        shell: bash
+        run: |
+          set -euo pipefail
+          command -v tc >/dev/null || (sudo apt-get update && sudo apt-get install -y iproute2)
+          sudo tc qdisc replace dev lo root netem delay 150ms 30ms loss 1%
+          port=27125
+          godot --headless --path . res://scenes/dedicated_server.tscn -- --port=$port > latency-server.log 2>&1 &
+          server_pid=$!
+          client_pids=()
+          cleanup() {
+            for pid in "\${client_pids[@]}"; do kill "$pid" 2>/dev/null || true; done
+            kill "$server_pid" 2>/dev/null || true
+            wait "$server_pid" 2>/dev/null || true
+            sudo tc qdisc del dev lo root 2>/dev/null || true
+          }
+          trap cleanup EXIT
+          ready=0
+          for attempt in $(seq 1 80); do
+            if grep -q "SUBWAY_RUNNERS_AUTHORITATIVE_SERVER_READY port=$port" latency-server.log; then
+              ready=1
+              break
+            fi
+            sleep 0.1
+          done
+          if [ "$ready" -ne 1 ]; then
+            cat latency-server.log
+            echo "Latency-test server did not start."
+            exit 1
+          fi
+          for client in 1 2 3 4; do
+            godot --headless --path . --script res://tests/dedicated_client_smoke.gd -- --port=$port --client-id=$client --slow-network > "latency-client-$client.log" 2>&1 &
+            client_pids+=("$!")
+          done
+          status=0
+          for pid in "\${client_pids[@]}"; do
+            if ! wait "$pid"; then status=1; fi
+          done
+          if [ "$status" -ne 0 ]; then
+            cat latency-server.log
+            for client in 1 2 3 4; do cat "latency-client-$client.log"; done
+            exit 1
+          fi
+          for client in 1 2 3 4; do
+            grep "CLIENT_AUTH_STATE_OK id=$client" "latency-client-$client.log"
+          done
+          grep "AUTHORITATIVE_RUN_STARTED" latency-server.log
+          grep "CLIENT_RESUME_OK id=1" latency-client-1.log
+          grep "PLAYER_RECONNECTED" latency-server.log
+
       - name: Launch main scene headlessly
         shell: bash
         run: |
