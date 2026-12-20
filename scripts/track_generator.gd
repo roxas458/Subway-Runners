@@ -17,6 +17,7 @@ const ObstacleCatalog = preload("res://scripts/gameplay/obstacle_catalog.gd")
 const TrainCatalog = preload("res://scripts/gameplay/train_catalog.gd")
 const WorldEventCatalog = preload("res://scripts/gameplay/world_event_catalog.gd")
 const WorldObjectPool = preload("res://scripts/gameplay/world_object_pool.gd")
+const TrackLayoutCatalog = preload("res://scripts/gameplay/track_layout_catalog.gd")
 
 const TRACK_PALETTES := [Color(0.19, 0.22, 0.27), Color(0.24, 0.20, 0.18), Color(0.16, 0.24, 0.25), Color(0.22, 0.22, 0.29)]
 
@@ -53,15 +54,17 @@ func _create_segment(z_position: float) -> void:
 	segment_rng.seed = segment_seed
 	var difficulty := DifficultyCurve.get_segment_profile(segment_index, SEGMENT_LENGTH)
 	var event_id := WorldEventCatalog.choose_event(segment_rng, difficulty, segment_index)
+	var layout_id := TrackLayoutCatalog.choose_layout(segment_rng, difficulty, event_id)
 	var segment := WorldSegment.new()
 	segment.configure(segment_index, segment_seed, event_id, int(difficulty["level"]))
+	segment.set_meta("layout_id", layout_id)
 	segment.position.z = z_position
 	next_z = z_position - SEGMENT_LENGTH
 	add_child(segment)
 	segments.append(segment)
 	_create_railway(segment)
 	_create_city_block(segment, z_position, segment_rng, event_id)
-	_create_track_objects(segment, z_position, segment_rng, difficulty, event_id)
+	_create_track_objects(segment, z_position, segment_rng, difficulty, event_id, layout_id)
 
 func _create_railway(segment: Node3D) -> void:
 	var ground_body := StaticBody3D.new()
@@ -177,13 +180,14 @@ func _make_multimesh(mesh: Mesh, material: Material, positions: Array) -> MultiM
 	instance.material_override = material
 	return instance
 
-func _create_track_objects(segment: Node3D, segment_z: float, segment_rng: RandomNumberGenerator, difficulty: Dictionary, event_id: String) -> void:
+func _create_track_objects(segment: Node3D, segment_z: float, segment_rng: RandomNumberGenerator, difficulty: Dictionary, event_id: String, layout_id: String) -> void:
 	if absf(segment_z) < SEGMENT_LENGTH * 2.0:
 		segment.set_meta("safe_lane", 1)
 		last_safe_lane = 1
 		_create_coin_line(segment)
 		return
 
+	var layout: Dictionary = TrackLayoutCatalog.get_definition(layout_id)
 	var safe_candidates: Array[int] = []
 	for lane in range(3):
 		if absi(lane - last_safe_lane) <= 1:
@@ -198,8 +202,10 @@ func _create_track_objects(segment: Node3D, segment_z: float, segment_rng: Rando
 	blocked_lanes.erase(safe_lane)
 	for obstacle_index in range(obstacle_count):
 		var obstacle_lane := blocked_lanes[segment_rng.randi_range(0, blocked_lanes.size() - 1)]
-		var obstacle_z := -8.0 - float(obstacle_index) * 8.0
+		var obstacle_z := float(layout["obstacle_start_z"]) - float(obstacle_index) * float(layout["obstacle_spacing"])
 		var obstacle_id := ObstacleCatalog.choose_id(segment_rng, int(difficulty.get("level", 1)), segment_rng.randf() < float(difficulty.get("train_chance", 0.08)))
+		if bool(layout.get("prefer_train", false)) and obstacle_index == 0 and int(difficulty.get("level", 1)) >= 2:
+			obstacle_id = "train"
 		var obstacle_position := Vector3((obstacle_lane - 1) * LANE_WIDTH, 0.0, obstacle_z)
 		if obstacle_id == "train":
 			var variant := TrainCatalog.choose_variant(segment_rng)
@@ -225,7 +231,7 @@ func _create_track_objects(segment: Node3D, segment_z: float, segment_rng: Rando
 		var types := ["magnet", "shield", "boost"]
 		var powerup_type: String = types[segment_rng.randi_range(0, types.size() - 1)]
 		var pool_key := "powerup:%s" % powerup_type
-		var pickup_position := Vector3((safe_lane - 1) * LANE_WIDTH, 1.35, -27.0)
+		var pickup_position := Vector3((safe_lane - 1) * LANE_WIDTH, 1.35, float(layout["powerup_z"]))
 		var pickup := object_pool.acquire(pool_key, Callable(self, "_make_powerup").bind(powerup_type), segment, pickup_position)
 		pickup.set_meta("pool_key", pool_key)
 		pickup.set("network_id", "%d-%d" % [segment_index, 0])
