@@ -31,6 +31,18 @@ func _ready() -> void:
 		_add_box(Vector3(0.10, 0.48, 0.12), Vector3(side * 1.04, 1.35, 0), Color(0.08, 0.10, 0.13))
 	for side in [-1.0, 1.0]:
 		_add_box(Vector3(0.24, 0.16, 0.08), Vector3(side * 0.68, 0.68, -3.84), Color(1.0, 0.84, 0.42))
+		_add_box(Vector3(0.08, 0.78, 0.12), Vector3(side * 0.92, 1.30, -1.72), accent_colors[train_variant])
+	if train_variant == 0:
+		_add_box(Vector3(1.35, 0.30, 1.1), Vector3(0, 2.82, 0.4), Color(0.16, 0.19, 0.23))
+		_add_box(Vector3(1.0, 0.10, 0.10), Vector3(0, 2.98, 0.4), accent_colors[train_variant])
+	elif train_variant == 1:
+		_add_box(Vector3(0.16, 0.55, 7.3), Vector3(0, 1.35, 0), accent_colors[train_variant])
+		for z in [-2.7, 2.7]:
+			_add_box(Vector3(1.8, 0.18, 0.16), Vector3(0, 2.82, z), Color(0.18, 0.20, 0.24))
+	else:
+		for z in [-2.2, 0.0, 2.2]:
+			_add_box(Vector3(1.5, 0.26, 0.75), Vector3(0, 2.82, z), Color(0.16, 0.19, 0.22))
+		_add_box(Vector3(0.12, 0.48, 7.3), Vector3(0, 1.32, 0), accent_colors[train_variant])
 
 func _add_wheel(at: Vector3) -> void:
 	var mesh := CylinderMesh.new()
