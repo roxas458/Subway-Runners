@@ -21,8 +21,12 @@ This project is independent and does not contain Subway Surfers source code, cha
 - Footstep dust particles
 - Endless railway, detailed city facades, roof equipment and generated station-side scenery
 - Animated decorative road traffic beside the tracks
-- Modular metro stations with platform slabs, canopies, columns, benches, route signage, overhead bridge structures and warm platform lighting
+- Three distinct procedural metro station layouts: glass concourse, enclosed tunnel and terminal canopy
+- Platform slabs, columns, benches, route signage, overhead structures and warm platform lighting
+- Animated non-colliding metro trains passing alongside station platforms
+- Train carriage windows with visible passenger seating and interior handrails
 - Filmic lighting, soft atmospheric fog, glow and directional shadows
+- Performance, balanced and quality presets that scale MSAA, glow and shadow rendering
 - Multiple train obstacle variants and randomized obstacle patterns
 - Coin trails and collectible power-ups
 - Magnet, one-hit shield and temporary speed boost
@@ -88,7 +92,7 @@ The game creates its profile and settings file in the platform's Godot user-data
 - [x] 0.7.0 — Advanced Multiplayer & Online Infrastructure (authoritative simulation and Render directory deployed; four-client and simulated-latency CI passed)
 - [ ] 0.7.1 — Public Dedicated Server Deployment & Real Device Validation (public UDP host and physical-device tests pending)
 - [x] 0.8.0 — Complete Visual Overhaul & Character Reconstruction (procedural 3D city menu, improved runner model, detailed train/building geometry and redesigned HUD)
-- [ ] 0.9.0 — Advanced Character Animation & World Visuals (smoothly blended Skeleton3D poses, more detailed character meshes and outfits, modular metro stations, moving city traffic, atmospheric lighting, particles and camera improvements; manual build and gameplay validation pending)
+- [ ] 0.9.0 — Advanced Character Animation & World Visuals (procedural Skeleton3D runner with blended poses and outfit variants, three station layouts, visible train interiors, animated passing trains, scalable lighting and rendering presets; imported production character assets and manual build/gameplay validation remain pending)
 
 ## Dedicated server
 
