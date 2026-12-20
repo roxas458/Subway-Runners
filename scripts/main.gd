@@ -38,6 +38,8 @@ func _ready() -> void:
 	network_manager.peer_count_changed.connect(_on_peer_count_changed)
 	network_manager.lobby_state_changed.connect(_on_lobby_state_changed)
 	network_manager.shared_coin_claimed.connect(_on_shared_coin_claimed)
+	network_manager.shared_powerup_claimed.connect(_on_shared_powerup_claimed)
+	network_manager.run_results_changed.connect(_on_run_results_changed)
 	network_manager.connection_failed.connect(_on_network_connection_failed)
 	network_manager.run_started.connect(_on_shared_run_started)
 	network_manager.run_ended.connect(_on_shared_run_ended)
@@ -134,6 +136,17 @@ func _on_coin_collected(_coin_id: String) -> void:
 	sound_manager.play_effect("coin")
 	hud.set_values(int(distance), coins, best_distance)
 
+func _on_shared_powerup_claimed(_powerup_id: String, collector_id: int, kind: String) -> void:
+	if collector_id == network_manager.local_peer_id and is_instance_valid(player) and player.alive:
+		player.apply_powerup(kind)
+
+func _on_run_results_changed(results: Dictionary) -> void:
+	var rows := PackedStringArray()
+	for peer_id in results.keys():
+		var result: Dictionary = results[peer_id]
+		rows.append("PLAYER %s · %d m · %d coins" % [str(peer_id), int(result.get("distance", 0)), int(result.get("coins", 0))])
+	print("CO-OP RESULTS\n" + "\n".join(rows))
+
 func _on_shared_coin_claimed(_coin_id: String, collector_id: int) -> void:
 	if collector_id != network_manager.local_peer_id:
 		return
@@ -161,8 +174,8 @@ func _on_player_crashed() -> void:
 	sound_manager.play_effect("crash")
 	var final_distance := int(distance)
 	network_manager.report_local_crash()
-	if network_manager.is_host and network_manager.room_active:
-		network_manager.finish_shared_run(final_distance)
+	if network_manager.room_active:
+		network_manager.submit_run_result(final_distance, coins)
 	save_data.save_run(final_distance, coins)
 	best_distance = save_data.get_best_distance()
 	hud.set_values(final_distance, coins, best_distance)
@@ -221,6 +234,7 @@ func _on_shared_run_ended(host_distance: int) -> void:
 	game_over = true
 	player.alive = false
 	var final_distance := maxi(0, host_distance)
+	network_manager.submit_run_result(int(distance), coins)
 	save_data.save_run(final_distance, coins)
 	best_distance = save_data.get_best_distance()
 	hud.set_values(final_distance, coins, best_distance)
