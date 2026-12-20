@@ -114,6 +114,10 @@ func _physics_process(delta: float) -> void:
 		camera.position = Vector3(0, 5.4, 10.5)
 		camera.look_at(global_position + Vector3(0, 1.0, -6.0), Vector3.UP)
 
+func apply_skin(jacket_color: Color, accent_color: Color) -> void:
+	if is_instance_valid(visual):
+		visual.apply_skin(jacket_color, accent_color)
+
 func set_base_speed(value: float) -> void:
 	base_speed = clampf(value, 13.0, 25.0)
 
