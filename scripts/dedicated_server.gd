@@ -117,6 +117,9 @@ func server_register_player(skin_id: String) -> void:
 	var sender := multiplayer.get_remote_sender_id()
 	if not multiplayer.get_peers().has(sender) or player_skins.has(sender):
 		return
+	if run_active:
+		rpc_id(sender, "client_join_rejected", "This match is already in progress.")
+		return
 	var safe_skin := skin_id if ALLOWED_SKINS.has(skin_id) else "runner"
 	player_skins[sender] = safe_skin
 	ready_states[sender] = false
@@ -279,4 +282,8 @@ func client_player_crashed(_peer_id: int) -> void:
 
 @rpc("authority", "call_remote", "reliable")
 func client_run_result(_peer_id: int, _distance: int, _coins: int) -> void:
+	pass
+
+@rpc("authority", "call_remote", "reliable")
+func client_join_rejected(_message: String) -> void:
 	pass
