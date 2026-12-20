@@ -96,3 +96,17 @@ func _add_box(size: Vector3, at: Vector3, tint: Color) -> void:
 	material.metallic = 0.12
 	mesh_node.material_override = material
 	add_child(mesh_node)
+
+func pool_deactivate() -> void:
+	collision_layer = 0
+	collision_mask = 0
+	remove_from_group("hazards")
+	process_mode = Node.PROCESS_MODE_DISABLED
+	visible = false
+
+func pool_activate() -> void:
+	collision_layer = 1
+	collision_mask = 1
+	add_to_group("hazards")
+	process_mode = Node.PROCESS_MODE_INHERIT
+	visible = true
