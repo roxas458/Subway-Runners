@@ -19,6 +19,7 @@ var result_panel: PanelContainer
 var coin_label: Label
 var skin_name_label: Label
 var skin_status_label: Label
+var skin_action_button: Button
 var preview_visual: Node3D
 var skin_index := 0
 var skin_ids: Array[String] = ["runner", "neon", "sunset", "forest"]
@@ -112,9 +113,9 @@ func _build_interface() -> void:
 	var next := _button("›", Vector2(58, 48))
 	next.pressed.connect(_next_skin)
 	selection_row.add_child(next)
-	var equip := _button("SELECT / UNLOCK", Vector2(230, 48), true)
-	equip.pressed.connect(_select_or_buy_skin)
-	character_column.add_child(equip)
+	skin_action_button = _button("UNLOCK", Vector2(230, 48), true)
+	skin_action_button.pressed.connect(_select_or_buy_skin)
+	character_column.add_child(skin_action_button)
 	character_column.add_child(_label("Collect coins during runs to unlock new looks.", 12, Color(0.58, 0.68, 0.78)))
 
 	action_grid = GridContainer.new()
@@ -203,6 +204,16 @@ func _refresh_menu() -> void:
 		skin_status_label.add_theme_color_override("font_color", Color(0.56, 0.82, 0.98))
 	if is_instance_valid(preview_visual):
 		preview_visual.apply_skin(skin["jacket"], skin["accent"])
+	if is_instance_valid(skin_action_button):
+		if not unlocked:
+			skin_action_button.text = "UNLOCK · %d COINS" % int(skin["price"])
+			skin_action_button.disabled = save_data.get_coins() < int(skin["price"])
+		elif save_data.get_selected_skin() == skin_id:
+			skin_action_button.text = "EQUIPPED"
+			skin_action_button.disabled = true
+		else:
+			skin_action_button.text = "EQUIP"
+			skin_action_button.disabled = false
 
 func _previous_skin() -> void:
 	skin_index = (skin_index - 1 + skin_ids.size()) % skin_ids.size()
@@ -426,7 +437,7 @@ func _panel_style(fill: Color, border_color: Color, radius: int) -> StyleBoxFlat
 	return style
 
 func _notification(what: int) -> void:
-	if what != NOTIFICATION_RESIZED or not is_instance_valid(main_frame):
+	if what != Control.NOTIFICATION_RESIZED or not is_instance_valid(main_frame):
 		return
 	var viewport_size := get_viewport().get_visible_rect().size
 	var half_width := minf(500.0, viewport_size.x * 0.46)
@@ -444,3 +455,9 @@ func _notification(what: int) -> void:
 		preview_container.custom_minimum_size = Vector2(190, 160) if compact else Vector2(280, 270)
 	if is_instance_valid(action_grid):
 		action_grid.columns = 2 if compact else 4
+		if compact:
+			for action_button in action_grid.get_children():
+				action_button.custom_minimum_size = Vector2(maxf(118.0, (viewport_size.x - 100.0) * 0.5), 48)
+		else:
+			for action_index in range(action_grid.get_child_count()):
+				action_grid.get_child(action_index).custom_minimum_size = [Vector2(230, 58), Vector2(125, 58), Vector2(145, 58), Vector2(165, 58)][action_index]
