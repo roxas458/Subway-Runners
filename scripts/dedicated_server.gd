@@ -109,7 +109,7 @@ func _on_peer_disconnected(peer_id: int) -> void:
 	player_results.erase(peer_id)
 	rpc("client_remove_remote", peer_id)
 	_publish_lobby()
-	if run_active and crashed_players.size() >= player_skins.size():
+	if run_active and crashed_players.size() >= player_skins.size() and player_results.size() >= player_skins.size():
 		_finish_run()
 
 @rpc("any_peer", "call_remote", "reliable")
@@ -230,19 +230,19 @@ func server_report_crash() -> void:
 		return
 	crashed_players[sender] = true
 	rpc("client_player_crashed", sender)
-	if crashed_players.size() >= player_skins.size():
-		_finish_run()
-
+ 
 @rpc("any_peer", "call_remote", "reliable")
 func server_submit_result(distance: int, coins: int) -> void:
 	var sender := multiplayer.get_remote_sender_id()
-	if not player_skins.has(sender):
+	if not run_active or not player_skins.has(sender):
 		return
 	player_results[sender] = {
 		"distance": clampi(distance, 0, 10000000),
 		"coins": clampi(coins, 0, 1000000)
 	}
 	rpc("client_run_result", sender, player_results[sender]["distance"], player_results[sender]["coins"])
+	if crashed_players.size() >= player_skins.size() and player_results.size() >= player_skins.size():
+		_finish_run()
 
 @rpc("authority", "call_remote", "reliable")
 func client_lobby_state(_ready_ids: PackedInt32Array, _total_players: int, _roster_text: String) -> void:
