@@ -20,7 +20,7 @@ func try_collect(coin: Area3D) -> void:
 		return
 	coin.set("collected", true)
 	coin_collected.emit(coin_id)
-	coin.queue_free()
+	var segment := coin.get_parent()\n\tvar generator := segment.get_parent() if is_instance_valid(segment) else null\n\tif is_instance_valid(generator) and generator.has_method("release_gameplay_object"):\n\t\tgenerator.release_gameplay_object(coin)\n\telse:\n\t\tcoin.queue_free()
 
 func attract_nearby(delta: float) -> void:
 	if not is_instance_valid(runner):
