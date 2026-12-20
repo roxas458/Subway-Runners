@@ -53,7 +53,7 @@ func _run() -> void:
 	print("WORLD_GENERATION_SMOKE_OK deterministic_seed=1 obstacle_catalog=%d events=4 difficulty_curve=1 segments=%d" % [ObstacleCatalog.all_ids().size(), first.segments.size()])
 	quit(0)
 
-func _signature(generator: Node) -> Array:
+func _signature(generator) -> Array:
 	var result: Array = []
 	for segment in generator.segments:
 		result.append([
