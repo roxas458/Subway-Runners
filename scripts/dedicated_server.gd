@@ -20,6 +20,8 @@ var public_host := ""
 var server_key := ""
 var room_code := ""
 var heartbeat_timer := 0.0
+var directory_register_timer := 0.0
+var directory_port := DEFAULT_PORT
 var snapshot_timer := 0.0
 var world_seed := 0
 var run_active := false
@@ -52,6 +54,7 @@ func _ready() -> void:
 	public_host = OS.get_environment("PUBLIC_HOST").strip_edges()
 	server_key = OS.get_environment("SERVER_KEY")
 	if not directory_url.is_empty() and not public_host.is_empty() and not server_key.is_empty():
+		directory_port = port
 		directory_request = HTTPRequest.new()
 		directory_request.timeout = 8.0
 		add_child(directory_request)
@@ -88,7 +91,8 @@ func _on_directory_request_completed(_result: int, response_code: int, _headers:
 		heartbeat_timer = 15.0
 		print("ONLINE_ROOM_CODE=" + room_code)
 	elif response_code != 200:
-		push_warning("Room directory returned HTTP %d." % response_code)
+		directory_register_timer = 10.0
+		push_warning("Room directory returned HTTP %d; registration will retry." % response_code)
 
 func _on_peer_connected(_peer_id: int) -> void:
 	pass
@@ -99,10 +103,15 @@ func _on_peer_disconnected(peer_id: int) -> void:
 		print("PLAYER_DISCONNECTED peer=%d reconnect_grace_seconds=30" % peer_id)
 
 func _physics_process(delta: float) -> void:
-	if not directory_token.is_empty() and is_instance_valid(directory_request):
-		heartbeat_timer -= delta
-		if heartbeat_timer <= 0.0 and not directory_request.is_busy():
-			_send_directory_heartbeat()
+	if is_instance_valid(directory_request):
+		if directory_token.is_empty():
+			directory_register_timer -= delta
+			if directory_register_timer <= 0.0 and not directory_request.is_busy():
+				_register_with_directory(directory_port)
+		else:
+			heartbeat_timer -= delta
+			if heartbeat_timer <= 0.0 and not directory_request.is_busy():
+				_send_directory_heartbeat()
 	_expire_disconnected_players()
 	if not run_active:
 		return
@@ -281,7 +290,7 @@ func _spawn_simulated_runner(peer_id: int) -> void:
 		"lane": 1, "distance": 0.0, "coins": 0, "speed": 13.0,
 		"sliding": false, "slide_time": 0.0, "shield_time": 0.0,
 		"shield_charges": 0, "magnet_time": 0.0, "boost_time": 0.0,
-		"grace_time": 0.0, "animation": "run"
+		"grace_time": 0.0, "jump_buffer_time": 0.0, "slide_buffer_time": 0.0, "animation": "run"
 	}
 	simulation_inputs[peer_id] = {"lane": 1, "jump": false, "slide": false}
 
@@ -307,12 +316,16 @@ func _simulate_one_runner(peer_id: int, runner: CharacterBody3D, delta: float) -
 	state["lane"] = lane
 	var sliding := bool(state["sliding"])
 	var slide_time := float(state["slide_time"])
-	if bool(controls.get("jump", false)) and runner.is_on_floor() and not sliding:
+	state["jump_buffer_time"] = 0.18 if bool(controls.get("jump", false)) else maxf(0.0, float(state["jump_buffer_time"]) - delta)
+	state["slide_buffer_time"] = 0.18 if bool(controls.get("slide", false)) else maxf(0.0, float(state["slide_buffer_time"]) - delta)
+	if float(state["jump_buffer_time"]) > 0.0 and runner.is_on_floor() and not sliding:
 		runner.velocity.y = JUMP_VELOCITY
+		state["jump_buffer_time"] = 0.0
 		state["animation"] = "jump"
-	if bool(controls.get("slide", false)) and runner.is_on_floor() and not sliding:
+	if float(state["slide_buffer_time"]) > 0.0 and runner.is_on_floor() and not sliding:
 		sliding = true
 		slide_time = 0.85
+		state["slide_buffer_time"] = 0.0
 		state["animation"] = "slide"
 		var shape := runner.get_node("CollisionShape3D") as CollisionShape3D
 		(shape.shape as CapsuleShape3D).height = 0.9
