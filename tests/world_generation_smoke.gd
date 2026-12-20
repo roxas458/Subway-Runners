@@ -62,10 +62,19 @@ func _run() -> void:
 	if int(coin_stats["created"]) > 60 or int(coin_stats["available"]) <= 0:
 		_fail("Coin pool did not reuse objects within the expected bound.")
 		return
+	var previous_safe_lane := -1
 	for segment in clients[0].segments:
-		if not segment.has_meta("segment_seed") or not segment.has_meta("world_event"):
+		if not segment.has_meta("segment_seed") or not segment.has_meta("world_event") or not segment.has_meta("safe_lane"):
 			_fail("Generated segment is missing deterministic metadata.")
 			return
+		var safe_lane := int(segment.get_meta("safe_lane"))
+		if safe_lane < 0 or safe_lane > 2:
+			_fail("Generated segment has an invalid safe lane.")
+			return
+		if previous_safe_lane >= 0 and absi(safe_lane - previous_safe_lane) > 1:
+			_fail("Safe route changed lanes too abruptly between segments.")
+			return
+		previous_safe_lane = safe_lane
 	print("WORLD_GENERATION_SMOKE_OK deterministic_seed=1 clients=4 streamed_segments=%d coin_pool_created=%d coin_pool_available=%d" % [clients[0].segment_index, int(coin_stats["created"]), int(coin_stats["available"])])
 	quit(0)
 
