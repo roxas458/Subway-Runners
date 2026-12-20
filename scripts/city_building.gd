@@ -40,7 +40,7 @@ func _add_facade_rhythm(width: float, height: float, depth: float, seed_value: i
 	accent.roughness = 0.72
 	for side in [-1.0, 1.0]:
 		for column in range(2):
-			var x := side * (width * 0.5 - 0.28)
+			var x: float = float(side) * (width * 0.5 - 0.28)
 			var z := -depth * 0.5 + (float(column) + 0.5) * depth / 2.0
 			_add_box(Vector3(0.12, height * 0.92, 0.16), Vector3(x, height * 0.5, z), trim)
 		for floor_index in range(maxi(1, int(height / 4.0))):
