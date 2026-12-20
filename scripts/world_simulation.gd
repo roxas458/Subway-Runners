@@ -138,7 +138,7 @@ func _create_precipitation() -> void:
 	rain.gravity = Vector3(0.0, -5.0, 0.0)
 	rain.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
 	rain.emission_box_extents = Vector3(12.0, 1.0, 18.0)
-	rain.draw_pass_1 = rain_mesh
+	rain.mesh = rain_mesh
 	rain.position = Vector3(0.0, 9.0, -9.0)
 	add_child(rain)
 
@@ -162,6 +162,6 @@ func _create_precipitation() -> void:
 	snow.gravity = Vector3(0.0, -0.5, 0.0)
 	snow.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
 	snow.emission_box_extents = Vector3(12.0, 3.0, 18.0)
-	snow.draw_pass_1 = snow_mesh
+	snow.mesh = snow_mesh
 	snow.position = Vector3(0.0, 8.0, -9.0)
 	add_child(snow)
