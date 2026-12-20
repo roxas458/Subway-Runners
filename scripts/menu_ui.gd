@@ -1,0 +1,404 @@
+extends CanvasLayer
+## Responsive main menu, character selection, cosmetics shop, settings and results.
+
+signal play_requested
+signal settings_changed(music_enabled: bool, sound_enabled: bool, quality: String)
+
+const RunnerVisual = preload("res://scripts/runner_visual.gd")
+const SaveData = preload("res://scripts/save_data.gd")
+
+var save_data: RefCounted
+var menu_root: Control
+var modal_panel: PanelContainer
+var result_panel: PanelContainer
+var coin_label: Label
+var skin_name_label: Label
+var skin_status_label: Label
+var preview_visual: Node3D
+var skin_index := 0
+var skin_ids: Array[String] = ["runner", "neon", "sunset", "forest"]
+var music_toggle: CheckButton
+var sound_toggle: CheckButton
+var quality_option: OptionButton
+
+func _ready() -> void:
+	layer = 20
+
+func setup(profile: RefCounted) -> void:
+	save_data = profile
+	_build_interface()
+	_refresh_menu()
+
+func _build_interface() -> void:
+	var root := Control.new()
+	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	add_child(root)
+	var background := ColorRect.new()
+	background.color = Color(0.025, 0.055, 0.11, 1.0)
+	background.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	root.add_child(background)
+	_add_glow(root, Vector2(0.08, 0.18), Vector2(0.28, 0.48), Color(0.04, 0.32, 0.52, 0.35))
+	_add_glow(root, Vector2(0.70, 0.58), Vector2(0.26, 0.40), Color(0.34, 0.12, 0.48, 0.28))
+
+	menu_root = Control.new()
+	menu_root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	root.add_child(menu_root)
+	var frame := PanelContainer.new()
+	frame.anchor_left = 0.5
+	frame.anchor_top = 0.5
+	frame.anchor_right = 0.5
+	frame.anchor_bottom = 0.5
+	frame.offset_left = -500
+	frame.offset_top = -315
+	frame.offset_right = 500
+	frame.offset_bottom = 315
+	frame.add_theme_stylebox_override("panel", _panel_style(Color(0.035, 0.075, 0.13, 0.94), Color(0.15, 0.55, 0.78, 0.65), 24))
+	menu_root.add_child(frame)
+
+	var margin := MarginContainer.new()
+	margin.add_theme_constant_override("margin_left", 30)
+	margin.add_theme_constant_override("margin_right", 30)
+	margin.add_theme_constant_override("margin_top", 22)
+	margin.add_theme_constant_override("margin_bottom", 22)
+	frame.add_child(margin)
+	var layout := VBoxContainer.new()
+	layout.add_theme_constant_override("separation", 18)
+	margin.add_child(layout)
+
+	var header := HBoxContainer.new()
+	layout.add_child(header)
+	var title := _label("SUBWAY RUNNERS", 34, Color(0.92, 0.97, 1.0))
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	header.add_child(title)
+	coin_label = _label("◉ 0", 22, Color(1.0, 0.78, 0.24))
+	coin_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	header.add_child(coin_label)
+
+	var subtitle := _label("RUN THE CITY. BEAT YOUR RECORD.", 13, Color(0.42, 0.77, 0.91))
+	layout.add_child(subtitle)
+
+	var hero := HBoxContainer.new()
+	hero.add_theme_constant_override("separation", 24)
+	hero.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	layout.add_child(hero)
+	_build_preview(hero)
+
+	var character_column := VBoxContainer.new()
+	character_column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	character_column.alignment = BoxContainer.ALIGNMENT_CENTER
+	character_column.add_theme_constant_override("separation", 12)
+	hero.add_child(character_column)
+	character_column.add_child(_label("YOUR RUNNER", 13, Color(0.48, 0.75, 0.88)))
+	skin_name_label = _label("STREET RUNNER", 27, Color.WHITE)
+	character_column.add_child(skin_name_label)
+	skin_status_label = _label("READY TO RUN", 14, Color(0.56, 0.86, 0.74))
+	character_column.add_child(skin_status_label)
+	var selection_row := HBoxContainer.new()
+	selection_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	character_column.add_child(selection_row)
+	var previous := _button("‹", Vector2(58, 48))
+	previous.pressed.connect(_previous_skin)
+	selection_row.add_child(previous)
+	var next := _button("›", Vector2(58, 48))
+	next.pressed.connect(_next_skin)
+	selection_row.add_child(next)
+	var equip := _button("SELECT / UNLOCK", Vector2(230, 48), true)
+	equip.pressed.connect(_select_or_buy_skin)
+	character_column.add_child(equip)
+	character_column.add_child(_label("Collect coins during runs to unlock new looks.", 12, Color(0.58, 0.68, 0.78)))
+
+	var buttons := HBoxContainer.new()
+	buttons.add_theme_constant_override("separation", 12)
+	layout.add_child(buttons)
+	var play := _button("▶   START RUN", Vector2(230, 58), true)
+	play.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	play.pressed.connect(func(): play_requested.emit())
+	buttons.add_child(play)
+	var shop := _button("SHOP", Vector2(125, 58))
+	shop.pressed.connect(_open_shop)
+	buttons.add_child(shop)
+	var settings := _button("SETTINGS", Vector2(145, 58))
+	settings.pressed.connect(_open_settings)
+	buttons.add_child(settings)
+	var coop := _button("CO-OP  ·  SOON", Vector2(165, 58))
+	coop.disabled = true
+	buttons.add_child(coop)
+
+	modal_panel = PanelContainer.new()
+	modal_panel.set_anchors_preset(Control.PRESET_CENTER)
+	modal_panel.position = Vector2(-310, -250)
+	modal_panel.size = Vector2(620, 500)
+	modal_panel.add_theme_stylebox_override("panel", _panel_style(Color(0.035, 0.075, 0.13, 0.99), Color(0.16, 0.62, 0.82, 0.9), 20))
+	root.add_child(modal_panel)
+	modal_panel.hide()
+
+	result_panel = PanelContainer.new()
+	result_panel.set_anchors_preset(Control.PRESET_CENTER)
+	result_panel.position = Vector2(-300, -220)
+	result_panel.size = Vector2(600, 440)
+	result_panel.add_theme_stylebox_override("panel", _panel_style(Color(0.035, 0.075, 0.13, 0.98), Color(0.96, 0.67, 0.20, 0.9), 22))
+	root.add_child(result_panel)
+	result_panel.hide()
+
+func _build_preview(parent: HBoxContainer) -> void:
+	var preview_card := PanelContainer.new()
+	preview_card.custom_minimum_size = Vector2(300, 290)
+	preview_card.add_theme_stylebox_override("panel", _panel_style(Color(0.06, 0.14, 0.22, 0.85), Color(0.16, 0.42, 0.58, 0.7), 18))
+	parent.add_child(preview_card)
+	var viewport_container := SubViewportContainer.new()
+	viewport_container.stretch = true
+	viewport_container.custom_minimum_size = Vector2(280, 270)
+	preview_card.add_child(viewport_container)
+	var viewport := SubViewport.new()
+	viewport.size = Vector2i(320, 300)
+	viewport.transparent_bg = true
+	viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	viewport_container.add_child(viewport)
+	var world := Node3D.new()
+	viewport.add_child(world)
+	var camera := Camera3D.new()
+	camera.position = Vector3(0, 1.45, 4.2)
+	camera.look_at(Vector3(0, 1.0, 0), Vector3.UP)
+	camera.fov = 42.0
+	world.add_child(camera)
+	var key_light := DirectionalLight3D.new()
+	key_light.rotation_degrees = Vector3(-28, -25, 0)
+	key_light.light_energy = 1.5
+	world.add_child(key_light)
+	var fill_light := OmniLight3D.new()
+	fill_light.position = Vector3(-2, 2, 2)
+	fill_light.light_energy = 0.65
+	world.add_child(fill_light)
+	preview_visual = RunnerVisual.new()
+	world.add_child(preview_visual)
+
+func _refresh_menu() -> void:
+	if not is_instance_valid(coin_label) or save_data == null:
+		return
+	coin_label.text = "◉  %d" % save_data.get_coins()
+	var skin_id := skin_ids[skin_index]
+	var skin: Dictionary = SaveData.SKINS[skin_id]
+	skin_name_label.text = skin["name"]
+	var unlocked: bool = save_data.is_skin_unlocked(skin_id)
+	if not unlocked:
+		skin_status_label.text = "LOCKED  ·  %d COINS" % int(skin["price"])
+		skin_status_label.add_theme_color_override("font_color", Color(1.0, 0.72, 0.28))
+	elif save_data.get_selected_skin() == skin_id:
+		skin_status_label.text = "CURRENT OUTFIT"
+		skin_status_label.add_theme_color_override("font_color", Color(0.45, 0.92, 0.68))
+	else:
+		skin_status_label.text = "UNLOCKED"
+		skin_status_label.add_theme_color_override("font_color", Color(0.56, 0.82, 0.98))
+	if is_instance_valid(preview_visual):
+		preview_visual.apply_skin(skin["jacket"], skin["accent"])
+
+func _previous_skin() -> void:
+	skin_index = (skin_index - 1 + skin_ids.size()) % skin_ids.size()
+	_refresh_menu()
+
+func _next_skin() -> void:
+	skin_index = (skin_index + 1) % skin_ids.size()
+	_refresh_menu()
+
+func _select_or_buy_skin() -> void:
+	var skin_id := skin_ids[skin_index]
+	if save_data.is_skin_unlocked(skin_id):
+		save_data.select_skin(skin_id)
+	else:
+		save_data.purchase_skin(skin_id)
+	_refresh_menu()
+
+func _open_shop() -> void:
+	_clear_modal()
+	var margin := _modal_content("RUNNER COLLECTION", "Unlock new outfits with coins earned in your runs.")
+	var list := VBoxContainer.new()
+	list.add_theme_constant_override("separation", 12)
+	margin.add_child(list)
+	for skin_id in skin_ids:
+		var skin: Dictionary = SaveData.SKINS[skin_id]
+		var row := HBoxContainer.new()
+		list.add_child(row)
+		var description := _label("%s   ·   %d ◉" % [skin["name"], int(skin["price"])], 15, Color.WHITE)
+		description.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_child(description)
+		var action := _button(_skin_action_text(skin_id), Vector2(150, 42))
+		action.pressed.connect(_shop_skin_action.bind(skin_id))
+		row.add_child(action)
+	_add_close_button(list)
+
+func _skin_action_text(skin_id: String) -> String:
+	if not save_data.is_skin_unlocked(skin_id):
+		return "UNLOCK"
+	if save_data.get_selected_skin() == skin_id:
+		return "EQUIPPED"
+	return "EQUIP"
+
+func _shop_skin_action(skin_id: String) -> void:
+	if save_data.is_skin_unlocked(skin_id):
+		save_data.select_skin(skin_id)
+	else:
+		save_data.purchase_skin(skin_id)
+	skin_index = skin_ids.find(skin_id)
+	_open_shop()
+	_refresh_menu()
+
+func _open_settings() -> void:
+	_clear_modal()
+	var margin := _modal_content("SETTINGS", "Tune the game to your device and preferences.")
+	var options := VBoxContainer.new()
+	options.add_theme_constant_override("separation", 18)
+	margin.add_child(options)
+	music_toggle = CheckButton.new()
+	music_toggle.text = "Music"
+	music_toggle.button_pressed = bool(save_data.get_setting("music", true))
+	options.add_child(music_toggle)
+	sound_toggle = CheckButton.new()
+	sound_toggle.text = "Sound effects"
+	sound_toggle.button_pressed = bool(save_data.get_setting("sound", true))
+	options.add_child(sound_toggle)
+	var quality_row := HBoxContainer.new()
+	options.add_child(quality_row)
+	quality_row.add_child(_label("Graphics quality", 15, Color.WHITE))
+	quality_option = OptionButton.new()
+	quality_option.add_item("Performance", 0)
+	quality_option.add_item("Balanced", 1)
+	quality_option.add_item("Quality", 2)
+	var quality := str(save_data.get_setting("quality", "balanced"))
+	quality_option.select({"performance": 0, "balanced": 1, "quality": 2}.get(quality, 1))
+	quality_row.add_child(quality_option)
+	music_toggle.toggled.connect(_on_music_toggled)
+	sound_toggle.toggled.connect(_on_sound_toggled)
+	quality_option.item_selected.connect(_on_quality_selected)
+	_add_close_button(options)
+
+func _on_music_toggled(value: bool) -> void:
+	save_data.set_setting("music", value)
+	_emit_settings()
+
+func _on_sound_toggled(value: bool) -> void:
+	save_data.set_setting("sound", value)
+	_emit_settings()
+
+func _on_quality_selected(index: int) -> void:
+	var values := ["performance", "balanced", "quality"]
+	save_data.set_setting("quality", values[index])
+	_emit_settings()
+
+func _emit_settings() -> void:
+	settings_changed.emit(bool(save_data.get_setting("music", true)), bool(save_data.get_setting("sound", true)), str(save_data.get_setting("quality", "balanced")))
+
+func _modal_content(heading: String, description: String) -> MarginContainer:
+	modal_panel.show()
+	var margin := MarginContainer.new()
+	margin.add_theme_constant_override("margin_left", 28)
+	margin.add_theme_constant_override("margin_right", 28)
+	margin.add_theme_constant_override("margin_top", 24)
+	margin.add_theme_constant_override("margin_bottom", 24)
+	modal_panel.add_child(margin)
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation", 16)
+	margin.add_child(column)
+	column.add_child(_label(heading, 26, Color.WHITE))
+	column.add_child(_label(description, 13, Color(0.6, 0.76, 0.86)))
+	return margin
+
+func _add_close_button(parent: VBoxContainer) -> void:
+	var close := _button("CLOSE", Vector2(140, 44))
+	close.pressed.connect(func(): modal_panel.hide())
+	parent.add_child(close)
+
+func _clear_modal() -> void:
+	for child in modal_panel.get_children():
+		child.queue_free()
+	modal_panel.show()
+
+func show_menu() -> void:
+	menu_root.show()
+	modal_panel.hide()
+	result_panel.hide()
+	_refresh_menu()
+
+func hide_menu() -> void:
+	menu_root.hide()
+	modal_panel.hide()
+	result_panel.hide()
+
+func show_results(distance: int, earned: int, best: int, total_coins: int) -> void:
+	menu_root.hide()
+	modal_panel.hide()
+	result_panel.show()
+	for child in result_panel.get_children():
+		child.queue_free()
+	var margin := MarginContainer.new()
+	margin.add_theme_constant_override("margin_left", 34)
+	margin.add_theme_constant_override("margin_right", 34)
+	margin.add_theme_constant_override("margin_top", 30)
+	margin.add_theme_constant_override("margin_bottom", 30)
+	result_panel.add_child(margin)
+	var column := VBoxContainer.new()
+	column.alignment = BoxContainer.ALIGNMENT_CENTER
+	column.add_theme_constant_override("separation", 16)
+	margin.add_child(column)
+	column.add_child(_label("RUN COMPLETE", 30, Color.WHITE))
+	column.add_child(_label("%d m" % distance, 42, Color(0.35, 0.82, 1.0)))
+	column.add_child(_label("COINS EARNED   +%d" % earned, 20, Color(1.0, 0.78, 0.24)))
+	column.add_child(_label("PERSONAL BEST   %d m" % best, 16, Color(0.68, 0.82, 0.94)))
+	column.add_child(_label("WALLET   %d ◉" % total_coins, 15, Color(0.9, 0.92, 0.96)))
+	var again := _button("▶  RUN AGAIN", Vector2(260, 52), true)
+	again.pressed.connect(func():
+		result_panel.hide()
+		play_requested.emit()
+	)
+	column.add_child(again)
+	var home := _button("MAIN MENU", Vector2(260, 46))
+	home.pressed.connect(show_menu)
+	column.add_child(home)
+
+func _add_glow(parent: Control, anchor: Vector2, extent: Vector2, tint: Color) -> void:
+	var glow := ColorRect.new()
+	glow.color = tint
+	glow.anchor_left = anchor.x
+	glow.anchor_top = anchor.y
+	glow.anchor_right = anchor.x + extent.x
+	glow.anchor_bottom = anchor.y + extent.y
+	glow.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	parent.add_child(glow)
+
+func _label(text_value: String, font_size: int, tint: Color) -> Label:
+	var label := Label.new()
+	label.text = text_value
+	label.add_theme_font_size_override("font_size", font_size)
+	label.add_theme_color_override("font_color", tint)
+	label.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.35))
+	label.add_theme_constant_override("shadow_offset_x", 1)
+	label.add_theme_constant_override("shadow_offset_y", 2)
+	return label
+
+func _button(text_value: String, minimum: Vector2, primary: bool = false) -> Button:
+	var button := Button.new()
+	button.text = text_value
+	button.custom_minimum_size = minimum
+	button.add_theme_font_size_override("font_size", 15 if primary else 13)
+	var normal := _panel_style(Color(0.05, 0.29, 0.43, 0.95) if primary else Color(0.08, 0.15, 0.24, 0.95), Color(0.20, 0.72, 0.92, 0.9), 12)
+	var hover := _panel_style(Color(0.08, 0.40, 0.56, 1.0), Color(0.48, 0.86, 1.0, 1.0), 12)
+	var pressed := _panel_style(Color(0.03, 0.20, 0.32, 1.0), Color(0.12, 0.52, 0.72, 1.0), 12)
+	button.add_theme_stylebox_override("normal", normal)
+	button.add_theme_stylebox_override("hover", hover)
+	button.add_theme_stylebox_override("pressed", pressed)
+	button.add_theme_stylebox_override("disabled", _panel_style(Color(0.08, 0.10, 0.14, 0.8), Color(0.18, 0.22, 0.28, 0.8), 12))
+	button.add_theme_color_override("font_color", Color(0.92, 0.97, 1.0))
+	button.add_theme_color_override("font_hover_color", Color.WHITE)
+	button.add_theme_color_override("font_disabled_color", Color(0.48, 0.55, 0.62))
+	return button
+
+func _panel_style(fill: Color, border_color: Color, radius: int) -> StyleBoxFlat:
+	var style := StyleBoxFlat.new()
+	style.bg_color = fill
+	style.border_color = border_color
+	style.set_border_width_all(1)
+	style.set_corner_radius_all(radius)
+	style.content_margin_left = 12
+	style.content_margin_right = 12
+	style.content_margin_top = 8
+	style.content_margin_bottom = 8
+	return style
