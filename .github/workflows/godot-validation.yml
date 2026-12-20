@@ -31,6 +31,20 @@ jobs:
             exit 1
           fi
 
+      - name: Check matchmaking service
+        run: node --check online-service/server.js
+
+      - name: Launch dedicated ENet server headlessly
+        shell: bash
+        run: |
+          set -o pipefail
+          godot --headless --path . res://scenes/dedicated_server.tscn -- --port=27123 --quit-after=3 2>&1 | tee dedicated-server.log
+          if grep -E "SCRIPT ERROR|Parse Error|ERROR:" dedicated-server.log; then
+            echo "Dedicated server reported startup errors."
+            exit 1
+          fi
+          grep "SUBWAY_RUNNERS_SERVER_READY port=27123" dedicated-server.log
+
       - name: Launch main scene headlessly
         shell: bash
         run: |
