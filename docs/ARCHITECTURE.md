@@ -9,7 +9,8 @@ Subway Runners is being organized as a set of independent gameplay and service m
 | Layer | Responsibility | Current implementation |
 |---|---|---|
 | Core | Cross-module events and service lookup | `scripts/core/game_events.gd`, `scripts/core/module_registry.gd` |
-| Bootstrap | Composition root, startup and lifecycle orchestration | `scripts/main.gd` |
+| Bootstrap | Composition root, startup and dependency wiring | `scripts/main.gd` |
+| Session | Run lifecycle, score, player/world/HUD ownership and frame updates | `scripts/session/game_session.gd` |
 | Gameplay | Runner movement, collisions, power-ups and run rules | `scripts/player_controller.gd`, `scripts/hud.gd` |
 | World | Track generation, stations, trains, traffic and pickups | `scripts/track_generator.gd`, `scripts/station_environment.gd`, related world scripts |
 | Presentation | Menus, character visuals and HUD presentation | `scripts/menu_ui.gd`, `scripts/runner_visual.gd`, `scripts/hud.gd` |
@@ -39,8 +40,8 @@ Subway Runners is being organized as a set of independent gameplay and service m
 
 ## Migration plan
 
-1. **Foundation (current):** add global event bus, weak-reference service registry and document module boundaries.
-2. **Session module:** extract run state, start/end flow and result handling from the bootstrap.
+1. **Foundation (complete):** add global event bus, weak-reference service registry and document module boundaries.
+2. **Session extraction (in progress):** move run creation, teardown, score progression, world/player/HUD ownership and frame updates into `GameSession`.
 3. **Gameplay modules:** separate input, runner movement, collision/pickup handling and power-up lifecycle.
 4. **World modules:** isolate deterministic generation, track segments, station themes and obstacle catalogs.
 5. **Presentation modules:** split menu pages, profile, shop, achievements, settings and HUD from UI construction.
@@ -49,4 +50,4 @@ Subway Runners is being organized as a set of independent gameplay and service m
 
 ## Current status
 
-The core foundation and initial bootstrap integration are committed. The game has not yet been run in Godot after this change; treat this as an architecture migration in progress, not a completed full rewrite.
+The core foundation and initial `GameSession` extraction are committed. `main.gd` remains the composition root and handles online/UI orchestration; the session owns local run lifecycle and gameplay nodes. The game has not yet been run in Godot after this change; treat this as an architecture migration in progress, not a completed full rewrite.
