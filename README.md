@@ -4,7 +4,7 @@ An original 3D endless runner built as an independent game project, with coopera
 
 ## Project status
 
-**Current version:** 0.7.0 — Advanced Multiplayer & Online Infrastructure (development)  
+**Current version:** 0.7.1 — Public Dedicated Server Deployment & Real Device Validation (deployment preparation)  
 **Engine:** Godot 4.3  
 **Language:** GDScript  
 **Planned platforms:** Windows, Android, iOS
@@ -79,7 +79,8 @@ The game creates its profile and settings file in the platform's Godot user-data
 - [x] 0.4.0 — Main Menu, Character Customization & Progression
 - [x] 0.5.0 — Multiplayer Networking Foundation
 - [x] 0.6.0 — Cooperative Gameplay & Network Synchronization (initial implementation; device testing pending)
-- [x] 0.7.0 — Advanced Multiplayer & Online Infrastructure (authoritative simulation and Render directory deployed; four-client and simulated-latency CI passed; public UDP hosting and physical-device validation pending)
+- [x] 0.7.0 — Advanced Multiplayer & Online Infrastructure (authoritative simulation and Render directory deployed; four-client and simulated-latency CI passed)
+- [ ] 0.7.1 — Public Dedicated Server Deployment & Real Device Validation (Docker deployment package and CI container smoke test; public UDP host and physical-device tests pending)
 
 ## Dedicated server
 
@@ -89,7 +90,9 @@ The dedicated server uses the same multiplayer node path as the game client and 
 
 The server accepts up to four game clients. It creates a deterministic copy of the track, simulates each runner with a server-side CharacterBody3D, checks collisions against generated hazards and trains, validates pickup distance, and owns coin totals, power-up timers, crash state and final results. Clients submit lane/jump/slide inputs rather than authoritative transforms. The server sends correction snapshots to each player and interpolated state to the other clients. Disconnected clients can resume their in-memory session for up to 30 seconds using a server-issued resume token.
 
-For a public server, expose the configured UDP port and set these environment variables:
+A Docker deployment is included. Build with `docker compose build`, copy `.env.example` to `.env`, set the deployment values, then start with `docker compose up -d`. The container runs Godot headlessly as a non-root user and publishes UDP port 27015 by default. `docker compose logs -f` shows the room code and server status.
+
+For a public server, the hosting machine must provide a reachable public IPv4/IPv6 address and permit inbound UDP on the configured port. Expose that UDP port and set these environment variables:
 
 - ONLINE_DIRECTORY_URL — deployed HTTPS URL of the room directory.
 - PUBLIC_HOST — public DNS name or IP address clients can reach.
@@ -107,7 +110,7 @@ The directory uses an in-memory room registry. Render's free web service can sle
 
 ## Validation
 
-GitHub Actions checks Godot 4.3 project import, main-scene startup, dedicated-server startup, and the matchmaking service API. It also launches four headless clients against one authoritative server, verifies session resume after a disconnect, and repeats the test with emulated 150 ms one-way latency, 30 ms jitter, and 1% packet loss. These are automated loopback tests, not real phones or public-internet tests. Public UDP connectivity and device-specific visual/touch behavior still require physical-device validation.
+GitHub Actions checks Godot 4.3 project import, main-scene startup, dedicated-server startup, the matchmaking service API, and builds/starts the dedicated-server Docker container. It also launches four headless clients against one authoritative server, verifies session resume after a disconnect, and repeats the test with emulated 150 ms one-way latency, 30 ms jitter, and 1% packet loss. These are automated loopback tests, not real phones or public-internet tests. Public UDP connectivity and device-specific visual/touch behavior still require physical-device validation.
 
 ## License
 
