@@ -125,7 +125,7 @@ func _on_peer_connected(id: int) -> void:
 	if not is_host:
 		return
 	client_spawn_remote(id, "runner")
-	rpc_id(id, "client_spawn_remote", 1, "runner")
+	rpc_id(id, "client_spawn_remote", 1, local_skin)
 	for existing_id in remote_runners.keys():
 		rpc_id(id, "client_spawn_remote", int(existing_id), str(remote_runners[existing_id].get_meta("skin_id", "runner")))
 	rpc("client_spawn_remote", id, "runner")
@@ -161,7 +161,7 @@ func server_register_player(skin_id: String) -> void:
 	var sender_id := multiplayer.get_remote_sender_id()
 	if sender_id <= 1 or multiplayer.get_peers().size() > MAX_REMOTE_PEERS:
 		return
-	rpc_id(sender_id, "client_spawn_remote", 1, "runner")
+	rpc_id(sender_id, "client_spawn_remote", 1, local_skin)
 	for existing_id in remote_runners.keys():
 		rpc_id(sender_id, "client_spawn_remote", int(existing_id), str(remote_runners[existing_id].get_meta("skin_id", "runner")))
 	client_spawn_remote(sender_id, skin_id)
