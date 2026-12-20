@@ -172,11 +172,11 @@ func _build_model() -> void:
 	var dust_mesh := SphereMesh.new()
 	dust_mesh.radius = 0.5
 	dust_mesh.height = 1.0
-	dust_particles.mesh = dust_mesh
 	var dust_material := StandardMaterial3D.new()
 	dust_material.albedo_color = Color(0.65, 0.72, 0.78, 0.45)
 	dust_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	dust_particles.material = dust_material
+	dust_mesh.material = dust_material
+	dust_particles.mesh = dust_mesh
 	add_child(dust_particles)
 
 func _add_bone(bone_name: String, parent_index: int, origin: Vector3) -> void:
