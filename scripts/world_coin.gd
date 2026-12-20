@@ -1,6 +1,7 @@
 extends Area3D
 
 var collected := false
+var network_id := ""
 
 func _ready() -> void:
 	add_to_group("coins")
@@ -34,6 +35,7 @@ func _on_body_entered(body: Node3D) -> void:
 	if collected or not body.is_in_group("players"):
 		return
 	collected = true
-	if body.has_signal("coin_collected"):
-		body.coin_collected.emit()
-	queue_free()
+	if body.has_method("try_collect_coin"):
+		body.try_collect_coin(self)
+	else:
+		queue_free()
