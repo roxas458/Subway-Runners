@@ -183,9 +183,11 @@ func _finish_run() -> void:
 	print("RUN_FINISHED players=%d max_distance=%d" % [player_results.size(), max_distance])
 
 @rpc("any_peer", "call_remote", "unreliable")
-func server_receive_state(position: Vector3, yaw: float) -> void:
+func server_receive_state(position: Vector3, yaw: float, velocity: Vector3, lane: int, animation_mode: String, active_powerup: String, powerup_seconds: float) -> void:
 	var sender := multiplayer.get_remote_sender_id()
-	if not run_active or not player_skins.has(sender) or not position.is_finite() or not is_finite(yaw):
+	if not run_active or not player_skins.has(sender) or not position.is_finite() or not velocity.is_finite() or not is_finite(yaw):
+		return
+	if not ["run", "jump", "slide"].has(animation_mode) or not ["", "magnet", "shield", "boost"].has(active_powerup):
 		return
 	var safe_position := position
 	safe_position.x = clampf(safe_position.x, -3.2, 3.2)
@@ -198,8 +200,19 @@ func server_receive_state(position: Vector3, yaw: float) -> void:
 			return
 	last_positions[sender] = safe_position
 	last_state_ticks[sender] = now
-	player_states[sender] = {"position": safe_position, "yaw": yaw}
-	rpc("client_update_remote", sender, safe_position, yaw)
+	var safe_velocity := velocity.limit_length(35.0)
+	var safe_lane := clampi(lane, 0, 2)
+	var safe_powerup_time := clampf(powerup_seconds, 0.0, 12.0)
+	player_states[sender] = {
+		"position": safe_position,
+		"yaw": yaw,
+		"velocity": safe_velocity,
+		"lane": safe_lane,
+		"animation": animation_mode,
+		"powerup": active_powerup,
+		"powerup_seconds": safe_powerup_time
+	}
+	rpc("client_update_remote", sender, safe_position, yaw, safe_velocity, safe_lane, animation_mode, active_powerup, safe_powerup_time)
 
 @rpc("any_peer", "call_remote", "reliable")
 func server_request_coin_claim(coin_id: String) -> void:
@@ -253,7 +266,7 @@ func client_spawn_remote(_peer_id: int, _skin_id: String) -> void:
 	pass
 
 @rpc("authority", "call_remote", "unreliable")
-func client_update_remote(_peer_id: int, _position: Vector3, _yaw: float) -> void:
+func client_update_remote(_peer_id: int, _position: Vector3, _yaw: float, _velocity: Vector3, _lane: int, _animation_mode: String, _active_powerup: String, _powerup_seconds: float) -> void:
 	pass
 
 @rpc("authority", "call_remote", "reliable")
