@@ -4,7 +4,7 @@ An original 3D endless runner built as an independent game project, with coopera
 
 ## Project status
 
-**Current version:** 0.13.0 — Advanced World Simulation & Living Environment (development)  
+**Current version:** 0.13.0 — Living World Foundation & Advanced Environment Architecture (development)
 **Engine:** Godot 4.3  
 **Language:** GDScript  
 **Planned platforms:** Windows, Android, iOS
@@ -25,7 +25,7 @@ This project is independent and does not contain Subway Surfers source code, cha
 - Footstep dust particles
 - Endless railway, detailed city facades, roof equipment and generated station-side scenery
 - Animated decorative road traffic beside the tracks
-- Three distinct procedural metro station layouts: glass concourse, enclosed tunnel and terminal canopy
+- Six procedural station architectures: central, underground, terminal, suburban, interchange and freight depot
 - Platform slabs, columns, benches, route signage, overhead structures and warm platform lighting
 - Animated non-colliding metro trains passing alongside station platforms
 - Train carriage windows with visible passenger seating and interior handrails
@@ -37,7 +37,7 @@ This project is independent and does not contain Subway Surfers source code, cha
 - Distance-based difficulty profiles controlling obstacle density, train frequency, coin trails and power-up placement
 - Seeded station, express-train and track-maintenance world events
 - Four procedural segment layouts: standard, staggered, express corridor and maintenance weave
-- Five procedural metro station architectures, including open-air platforms and a multi-level interchange
+- Four seeded city districts with distinct height profiles, palettes and station selection
 - Seeded railway junction and signal disruption events
 - Deterministic day/night cycle with sunrise, daytime, sunset and night lighting
 - Seeded dynamic weather states: clear, rain, fog and snow
@@ -143,7 +143,7 @@ The game creates its profile and settings file in the platform's Godot user-data
 - [x] 0.11.0 — Advanced Gameplay Validation & Multiplayer Physics (server-authoritative movement input, jump/slide snapshots, obstacle collision handling and physics regression smoke test; runtime validation pending)
 - [ ] 0.12.0 — Advanced World Generation & Gameplay Systems (seeded modular segments, obstacle/train/event catalogs, dynamic difficulty and deterministic generation regression test; Godot CI validation pending)
 - [ ] 0.12.1 — Advanced Procedural Content & World Optimization (gameplay object pooling, three moving train variants, safe-route continuity, batched streetlights and four-client streaming regression tests; Godot CI validation pending)
-- [ ] 0.13.0 — Advanced World Simulation & Living Environment (five station layouts, junction and signal events, deterministic day/night and weather, precipitation and mobile quality budgets; Godot CI validation pending)
+- [ ] 0.13.0 — Living World Foundation & Advanced Environment Architecture (six station profiles, four districts, seekable train and weather timelines, bounded four-player streaming windows and authoritative clock replication; Godot 4.3 CI validation required)
 
 ## Dedicated server
 
@@ -173,7 +173,7 @@ The directory uses an in-memory room registry. Render's free web service can sle
 
 ## Validation
 
-The GitHub Actions workflow is manual-only (`workflow_dispatch`). Repository pushes do not start automatic validation or Windows builds. The workflow includes headless character, deterministic world-generation, dedicated-server and four-client multiplayer checks. The world-generation smoke test now exercises four independent generators with the same seed across repeated streaming advances, moving-train speed profiles, safe-lane continuity, all four layout profiles and bounded object-pool reuse. The workflow has not yet been executed for 0.12.1. Manual Godot gameplay checks and real-device/public-internet testing remain necessary.
+Godot validation runs on pushes to main and can also be started manually. The separate Windows playable release workflow is manually dispatchable and runs when its own workflow file changes (not on ordinary gameplay-source pushes). It exports an x64 EXE and PCK together after running a playable-run smoke test and uploads a ZIP to GitHub Actions Artifacts. Public-internet and hardware/GPU profiling are still separate manual checks.
 
 ## License
 
@@ -197,9 +197,12 @@ Code is licensed under MIT. Any third-party assets added later will be documente
 - The world-generation smoke test creates four independent world generators with one shared seed, advances their streaming windows and compares generated segment signatures.
 
 
-### World simulation 0.13.0 (development)
-- `scripts/world_simulation.gd` owns seeded time-of-day, weather selection, sky/fog/light transitions and low-cost precipitation.
-- The host-selected run seed is now generated for offline runs as well as co-op runs and is shared with the world simulation, keeping all clients on the same initial world conditions.
-- Rain and snow use bounded `CPUParticles3D` emitters for the GL Compatibility renderer. Performance, balanced and quality presets adjust particle budgets.
-- Station architecture now has five variants. New seeded railway junction and signal disruption events add infrastructure variety without changing the three-lane collision layout.
-- Passing trains accelerate and brake according to their position along the segment.
+### Living world architecture 0.13.0 (development)
+- `scripts/gameplay/district_catalog.gd` selects four contiguous district profiles in six-chunk blocks; station selection and scenery use a separate RNG stream.
+- `scripts/gameplay/station_catalog.gd` exposes six station profiles. Repeated platform and station structural meshes are batched; windows now face the railway and selected windows and streetlights respond to daylight.
+- `scripts/gameplay/world_schedule.gd` is a pure, seekable clock model. The same seed and elapsed time produce the same weather, train position, direction and station dwell. Decorative traffic has no gameplay colliders.
+- `scripts/world_simulation.gd` renders sky, fog, lighting and bounded rain/snow particles. Fog and lighting transition across weather slots; precipitation follows the player.
+- The ENet authority sends seed and elapsed time on start/resume and clock samples twice per second. Clients interpolate locally between samples; latency can still produce small differences in presentation. This changes the multiplayer protocol; server and clients should be updated together.
+- Per-player streaming windows are independent and reconstructible in arbitrary order. A client uses at most ten live chunks; a four-player dedicated server uses the union of up to forty chunks and omits decorative scenery. Safe lanes are a deterministic index-based sequence, so the 0.13.0 world layout differs from older versions for the same seed.
+- Regression tests cover four independently streamed worlds, an invisible server world, far-apart players, return-to-old-chunk reconstruction, pooled pickups, seekable trains/weather, real ENet clock samples and resumed sessions, plus an actual offline run and restart.
+- CPU/GPU timings, visual quality on target hardware and long-duration public multiplayer soak tests are not implied by these smoke tests.

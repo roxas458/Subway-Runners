@@ -28,6 +28,8 @@ var directory_register_timer := 0.0
 var directory_port := DEFAULT_PORT
 var snapshot_timer := 0.0
 var world_seed := 0
+var world_elapsed := 0.0
+var world_clock_timer := 0.0
 var run_active := false
 
 var player_skins: Dictionary = {}
@@ -120,7 +122,12 @@ func _physics_process(delta: float) -> void:
 	_expire_disconnected_players()
 	if not run_active:
 		return
+	world_elapsed += delta
 	_simulate_runners(delta)
+	world_clock_timer += delta
+	if world_clock_timer >= 0.5 and run_active:
+		world_clock_timer = 0.0
+		rpc("client_world_clock", world_seed, world_elapsed)
 	snapshot_timer += delta
 	if snapshot_timer >= SNAPSHOT_INTERVAL:
 		snapshot_timer = 0.0
@@ -216,7 +223,12 @@ func _rebind_reconnected_player(old_peer: int, new_peer: int, token: String) -> 
 	rpc("client_spawn_remote", new_peer, skin)
 	rpc_id(new_peer, "client_resume_token", token)
 	if run_active:
-		rpc_id(new_peer, "client_start_run", world_seed)
+		rpc_id(new_peer, "client_start_run", world_seed, world_elapsed)
+		for coin_id in claimed_coins:
+			rpc_id(new_peer, "client_coin_claimed", str(coin_id), int(claimed_coins[coin_id]))
+		for powerup_id in claimed_powerups:
+			var claim: Dictionary = claimed_powerups[powerup_id]
+			rpc_id(new_peer, "client_powerup_claimed", str(powerup_id), int(claim["collector"]), str(claim["kind"]))
 		if crashed_players.has(new_peer):
 			rpc_id(new_peer, "client_player_crashed", new_peer)
 		else:
@@ -263,16 +275,32 @@ func _start_run() -> void:
 		return
 	run_active = true
 	world_seed = randi_range(1, 2147483647)
+	world_elapsed = 0.0
+	world_clock_timer = 0.0
+	snapshot_timer = 0.0
+	if is_instance_valid(track):
+		remove_child(track)
+		track.queue_free()
+	for runner in simulated_runners.values():
+		if is_instance_valid(runner):
+			remove_child(runner)
+			runner.queue_free()
+	simulated_runners.clear()
+	simulation_data.clear()
+	simulation_inputs.clear()
 	claimed_coins.clear()
 	claimed_powerups.clear()
 	crashed_players.clear()
 	player_results.clear()
 	track = TrackGenerator.new()
 	track.world_seed = world_seed
+	track.scenery_enabled = false
+	track.claimed_coin_ids = claimed_coins
+	track.claimed_powerup_ids = claimed_powerups
 	add_child(track)
 	for peer_id in player_skins.keys():
 		_spawn_simulated_runner(int(peer_id))
-	rpc("client_start_run", world_seed)
+	rpc("client_start_run", world_seed, world_elapsed)
 	print("AUTHORITATIVE_RUN_STARTED seed=%d players=%d" % [world_seed, player_skins.size()])
 
 func _spawn_simulated_runner(peer_id: int) -> void:
@@ -300,13 +328,13 @@ func _spawn_simulated_runner(peer_id: int) -> void:
 	simulation_inputs[peer_id] = {"lane": 1, "jump": false, "slide": false}
 
 func _simulate_runners(delta: float) -> void:
-	var furthest_z := 0.0
+	var player_positions: Array = []
 	for peer_id in simulated_runners.keys():
 		var runner: CharacterBody3D = simulated_runners[peer_id]
-		if is_instance_valid(runner) and not disconnected_at.has(peer_id) and not crashed_players.has(peer_id):
-			furthest_z = minf(furthest_z, runner.global_position.z)
+		if is_instance_valid(runner) and not crashed_players.has(peer_id):
+			player_positions.append(runner.global_position.z)
 	if is_instance_valid(track):
-		track.update_ahead(furthest_z)
+		track.update_for_players(player_positions)
 	for peer_id in simulated_runners.keys():
 		if disconnected_at.has(peer_id) or crashed_players.has(peer_id):
 			continue
@@ -443,7 +471,7 @@ func server_request_coin_claim(coin_id: String) -> void:
 		return
 	claimed_coins[coin_id] = sender
 	state["coins"] = int(state["coins"]) + 1
-	item.queue_free()
+	track.release_gameplay_object(item)
 	rpc("client_coin_claimed", coin_id, sender)
 
 @rpc("any_peer", "call_remote", "reliable")
@@ -467,7 +495,7 @@ func server_request_powerup_claim(powerup_id: String, kind: String) -> void:
 			state["shield_charges"] = 1
 		"boost":
 			state["boost_time"] = 5.0
-	item.queue_free()
+	track.release_gameplay_object(item)
 	rpc("client_powerup_claimed", powerup_id, sender, kind)
 
 func _find_world_item(group_name: String, item_id: String) -> Node3D:
@@ -543,7 +571,11 @@ func client_resume_token(_token: String) -> void:
 	pass
 
 @rpc("authority", "call_remote", "reliable")
-func client_start_run(_world_seed: int) -> void:
+func client_start_run(_world_seed: int, _elapsed_seconds: float) -> void:
+	pass
+
+@rpc("authority", "call_remote", "unreliable_ordered")
+func client_world_clock(_seed_value: int, _seconds: float) -> void:
 	pass
 
 @rpc("authority", "call_remote", "reliable")
@@ -573,3 +605,4 @@ func client_remove_remote(_peer_id: int) -> void:
 @rpc("authority", "call_remote", "reliable")
 func client_join_rejected(_message: String) -> void:
 	pass
+

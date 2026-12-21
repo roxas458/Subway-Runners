@@ -32,8 +32,12 @@ func _run() -> void:
 	var movement := RunnerMovement.new()
 	root.add_child(movement)
 	movement.configure(runner, capsule_node, null)
-	await physics_frame
-	runner.move_and_slide()
+	# A stationary body does not necessarily contact the floor until the
+	# first downward motion. Settle through real physics steps.
+	for _frame in 6:
+		await physics_frame
+		runner.velocity = Vector3(0, -3.0, 0)
+		runner.move_and_slide()
 	if not runner.is_on_floor():
 		_fail("Test runner did not settle on the floor.")
 		return
@@ -46,8 +50,10 @@ func _run() -> void:
 		return
 	runner.position.y = 0.05
 	runner.velocity = Vector3.ZERO
-	await physics_frame
-	runner.move_and_slide()
+	for _frame in 6:
+		await physics_frame
+		runner.velocity = Vector3(0, -3.0, 0)
+		runner.move_and_slide()
 	movement.tick(1.0 / 60.0, {"slide": true})
 	if not movement.sliding:
 		_fail("Grounded slide did not activate.")

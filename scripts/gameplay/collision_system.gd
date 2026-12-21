@@ -21,9 +21,15 @@ func resolve_motion_collisions() -> void:
 			continue
 		if is_instance_valid(powerups) and powerups.consume_shield():
 			if collider is Node:
-				(collider as Node).queue_free()
+				var segment: Node = collider.get_parent()
+				var generator: Node = segment.get_parent() if is_instance_valid(segment) else null
+				if is_instance_valid(generator) and generator.has_method("release_gameplay_object"):
+					generator.call_deferred("release_gameplay_object", collider)
+				else:
+					(collider as Node).queue_free()
 			hazard_blocked.emit(collider)
 			continue
 		movement.stop_after_crash()
 		runner_crashed.emit()
 		return
+

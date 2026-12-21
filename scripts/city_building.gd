@@ -1,6 +1,12 @@
 extends Node3D
 ## Procedural city architecture with layered facades, rooflines and batched windows.
 
+var window_glow: StandardMaterial3D
+
+func set_daylight(daylight: float) -> void:
+	if is_instance_valid(window_glow):
+		window_glow.emission_energy_multiplier = lerpf(1.4, 0.07, daylight)
+
 func configure(width: float, height: float, depth: float, tint: Color, seed_value: int) -> void:
 	var wall := StandardMaterial3D.new()
 	wall.albedo_color = tint
@@ -59,36 +65,50 @@ func _add_facade_rhythm(width: float, height: float, depth: float, seed_value: i
 func _add_batched_windows(width: float, height: float, depth: float, seed_value: int) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed_value
-	var transforms: Array[Transform3D] = []
+	var dark_windows: Array[Transform3D] = []
+	var lit_windows: Array[Transform3D] = []
 	var rows := maxi(1, int(height / 2.8))
 	var columns := maxi(1, int(width / 1.55))
+	var side_columns := maxi(1, int(depth / 2.2))
 	for row in range(rows):
-		for column in range(columns):
-			if rng.randf() < 0.14:
-				continue
-			var x := -width * 0.5 + 0.82 + column * 1.42
-			var y := 1.05 + row * 2.2
-			transforms.append(Transform3D(Basis(), Vector3(x, y, depth * 0.5 + 0.045)))
-			transforms.append(Transform3D(Basis(Vector3.UP, PI), Vector3(x, y, -depth * 0.5 - 0.045)))
-			if row % 3 == 1 and column % 2 == 0:
-				_add_box(Vector3(0.76, 0.08, 0.28), Vector3(x, y - 0.48, depth * 0.5 + 0.15), _trim_material())
+		var y := 1.05 + row * 2.2
+		for side in [-1.0, 1.0]:
+			for column in range(columns):
+				var x := -width * 0.5 + 0.82 + column * 1.42
+				var at := Vector3(x, y, side * (depth * 0.5 + 0.045))
+				var target := lit_windows if rng.randf() < 0.28 else dark_windows
+				target.append(Transform3D(Basis(), at))
+			# Long facades facing the railway are now populated as well.
+			for column in range(side_columns):
+				var z := -depth * 0.5 + (float(column) + 0.5) * depth / float(side_columns)
+				var at := Vector3(side * (width * 0.5 + 0.045), y, z)
+				var target := lit_windows if rng.randf() < 0.28 else dark_windows
+				target.append(Transform3D(Basis(Vector3.UP, PI * 0.5), at))
 	var window_mesh := BoxMesh.new()
-	window_mesh.size = Vector3(0.56, 0.82, 0.06)
+	window_mesh.size = Vector3(0.86, 0.98, 0.06)
+	var dark_material := StandardMaterial3D.new()
+	dark_material.albedo_color = Color(0.12, 0.25, 0.34)
+	dark_material.roughness = 0.28
+	dark_material.metallic = 0.15
+	window_glow = StandardMaterial3D.new()
+	window_glow.albedo_color = Color(0.50, 0.42, 0.29)
+	window_glow.emission_enabled = true
+	window_glow.emission = Color(1.0, 0.68, 0.32)
+	_make_window_batch(window_mesh, dark_material, dark_windows)
+	_make_window_batch(window_mesh, window_glow, lit_windows)
+
+func _make_window_batch(mesh: Mesh, material: Material, transforms: Array[Transform3D]) -> void:
+	if transforms.is_empty():
+		return
 	var multimesh := MultiMesh.new()
 	multimesh.transform_format = MultiMesh.TRANSFORM_3D
-	multimesh.mesh = window_mesh
+	multimesh.mesh = mesh
 	multimesh.instance_count = transforms.size()
 	for index in range(transforms.size()):
 		multimesh.set_instance_transform(index, transforms[index])
 	var windows := MultiMeshInstance3D.new()
 	windows.multimesh = multimesh
-	var window_material := StandardMaterial3D.new()
-	window_material.albedo_color = Color(0.38, 0.67, 0.82)
-	window_material.metallic = 0.12
-	window_material.roughness = 0.24
-	window_material.emission_enabled = true
-	window_material.emission = Color(0.045, 0.09, 0.12)
-	windows.material_override = window_material
+	windows.material_override = material
 	add_child(windows)
 
 func _add_rooftop_detail(width: float, height: float, depth: float, seed_value: int) -> void:
@@ -121,3 +141,4 @@ func _trim_material() -> StandardMaterial3D:
 	material.metallic = 0.12
 	material.roughness = 0.72
 	return material
+

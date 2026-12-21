@@ -1,29 +1,30 @@
 extends Node3D
 ## Decorative train passing beside the playable railway. No collision or gameplay authority.
 
+const TrainCatalog = preload("res://scripts/gameplay/train_catalog.gd")
+const WorldSchedule = preload("res://scripts/gameplay/world_schedule.gd")
+const TRACK_X := 8.65
+
 var speed := 8.0
 var cruise_speed := 8.0
-var _time := 0.0
 var train_variant := 0
-const TrainCatalog = preload("res://scripts/gameplay/train_catalog.gd")
+var phase_offset := 0.0
+var travel_direction := 1.0
+var station_dwell := 0.0
 
 func configure(seed_value: int, side: float, variant: int = 0) -> void:
 	train_variant = clampi(variant, 0, 2)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed_value
-	var profile: Dictionary = TrainCatalog.get_passing_variant(train_variant)
-	cruise_speed = rng.randf_range(float(profile["speed_min"]), float(profile["speed_max"]))
-	speed = cruise_speed * 0.62
-	position = Vector3(side * 7.35, 0.0, -35.0)
 	_build_train(rng, side, train_variant)
+	reset_for_reuse(seed_value, side)
 
-func _process(delta: float) -> void:
-	_time += delta
-	var progress := clampf((position.z + 35.0) / 17.0, 0.0, 1.0)
-	var braking := clampf((position.z + 7.0) / 24.0, 0.0, 1.0)
-	speed = cruise_speed * lerpf(0.62, 1.0, progress) * lerpf(1.0, 0.72, braking)
-	position.z += speed * delta
-	position.y = sin(_time * 2.2) * 0.018
+func sample_time(seconds: float) -> void:
+	var pose := WorldSchedule.train_pose(seconds, phase_offset, cruise_speed, travel_direction, station_dwell)
+	position.z = float(pose["z"])
+	speed = float(pose["speed"])
+	visible = bool(pose["visible"])
+	position.y = sin((seconds + phase_offset) * 2.2) * 0.018 if speed > 0.01 else 0.0
 
 func _build_train(rng: RandomNumberGenerator, side: float, variant: int) -> void:
 	var profile: Dictionary = TrainCatalog.get_passing_variant(variant)
@@ -35,7 +36,7 @@ func _build_train(rng: RandomNumberGenerator, side: float, variant: int) -> void
 	var light := _material(Color(0.96, 0.86, 0.63), 0.2, 0.0)
 	light.emission_enabled = true
 	light.emission = Color(0.95, 0.68, 0.35)
-	_add_box(Vector3(2.3, 2.65, 17.0), Vector3.ZERO, body)
+	_add_box(Vector3(2.3, 2.65, 17.0), Vector3(0, 1.43, 0), body)
 	_add_box(Vector3(2.34, 0.18, 17.1), Vector3(0, 0.48, 0), dark)
 	_add_box(Vector3(2.35, 0.16, 17.1), Vector3(0, 2.05, 0), dark)
 	_add_box(Vector3(2.36, 0.13, 17.1), Vector3(0, 2.72, 0), dark)
@@ -91,15 +92,16 @@ func pool_deactivate() -> void:
 	visible = false
 
 func pool_activate() -> void:
-	_time = 0.0
 	process_mode = Node.PROCESS_MODE_INHERIT
 	visible = true
 
-func reset_for_reuse(seed_value: int, side: float) -> void:
+func reset_for_reuse(seed_value: int, side: float, dwell: float = 0.0) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed_value
 	var profile: Dictionary = TrainCatalog.get_passing_variant(train_variant)
 	cruise_speed = rng.randf_range(float(profile["speed_min"]), float(profile["speed_max"]))
-	speed = cruise_speed * 0.62
-	position = Vector3(side * 7.35, 0.0, -35.0)
-	_time = 0.0
+	phase_offset = rng.randf_range(0.0, 30.0)
+	travel_direction = -1.0 if side < 0.0 else 1.0
+	station_dwell = dwell
+	position = Vector3(side * TRACK_X, 0.0, -35.0)
+	sample_time(0.0)

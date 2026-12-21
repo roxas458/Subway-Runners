@@ -1,8 +1,7 @@
 extends Node
 ## Seeded day/night and weather controller. Uses low-cost CPU particles for GL Compatibility.
 
-const DAY_LENGTH := 240.0
-const WEATHER_LENGTH := 75.0
+const WorldSchedule = preload("res://scripts/gameplay/world_schedule.gd")
 
 var target_environment: Environment
 var sun: DirectionalLight3D
@@ -12,7 +11,7 @@ var snow: CPUParticles3D
 var world_seed := 1
 var elapsed := 0.0
 var weather_id := "clear"
-var _weather_slot := -1
+var _sample: Dictionary = {}
 
 func configure(environment: Environment, directional_light: DirectionalLight3D) -> void:
 	target_environment = environment
@@ -24,19 +23,30 @@ func configure(environment: Environment, directional_light: DirectionalLight3D) 
 
 func set_seed(seed_value: int) -> void:
 	world_seed = maxi(1, seed_value)
-	elapsed = 0.0
-	_weather_slot = -1
-	_update_weather_slot()
-	_apply_environment(0.0)
+	set_elapsed(0.0)
 
 func tick(delta: float) -> void:
+	set_elapsed(elapsed + delta)
+
+func set_elapsed(seconds: float) -> void:
+	if not is_finite(seconds):
+		return
+	elapsed = maxf(0.0, seconds)
+	_sample = WorldSchedule.sample(world_seed, elapsed)
+	weather_id = str(_sample["weather"])
 	if not is_instance_valid(target_environment) or not is_instance_valid(sun):
 		return
-	elapsed += delta
-	var slot := int(floor(elapsed / WEATHER_LENGTH))
-	if slot != _weather_slot:
-		_update_weather_slot()
-	_apply_environment(delta)
+	if is_instance_valid(rain):
+		rain.emitting = weather_id == "rain"
+	if is_instance_valid(snow):
+		snow.emitting = weather_id == "snow"
+	_apply_environment()
+
+func follow_runner(at: Vector3) -> void:
+	if is_instance_valid(rain):
+		rain.global_position = Vector3(at.x, 9.0, at.z - 9.0)
+	if is_instance_valid(snow):
+		snow.global_position = Vector3(at.x, 8.0, at.z - 9.0)
 
 func set_quality(quality: String) -> void:
 	var particle_amount := 55
@@ -56,41 +66,36 @@ func get_weather_id() -> String:
 	return weather_id
 
 func get_time_of_day() -> String:
-	var phase := fposmod(elapsed + float(world_seed % int(DAY_LENGTH)), DAY_LENGTH) / DAY_LENGTH
-	if phase < 0.20 or phase >= 0.82:
-		return "night"
-	if phase < 0.30:
-		return "sunrise"
-	if phase < 0.70:
-		return "day"
-	return "sunset"
+	return str(_sample.get("time_id", "night"))
 
-func _update_weather_slot() -> void:
-	_weather_slot = int(floor(elapsed / WEATHER_LENGTH))
-	var rng := RandomNumberGenerator.new()
-	rng.seed = int(absf(float(world_seed) + float(_weather_slot + 1) * 65537.0))
-	var roll := rng.randf()
-	if roll < 0.48:
-		weather_id = "clear"
-	elif roll < 0.70:
-		weather_id = "rain"
-	elif roll < 0.87:
-		weather_id = "fog"
-	else:
-		weather_id = "snow"
-	if is_instance_valid(rain):
-		rain.emitting = weather_id == "rain"
-	if is_instance_valid(snow):
-		snow.emitting = weather_id == "snow"
+func get_daylight() -> float:
+	return float(_sample.get("daylight", 0.0))
 
-func _apply_environment(_delta: float) -> void:
-	var phase := fposmod(elapsed + float(world_seed % int(DAY_LENGTH)), DAY_LENGTH) / DAY_LENGTH
-	var daylight := 0.5 - 0.5 * cos(phase * TAU)
+func _weather_profile(kind: String, daylight: float) -> Vector3:
+	match kind:
+		"rain": return Vector3(0.012, 0.68, 0.9)
+		"fog": return Vector3(0.026, 0.68, 0.82)
+		"snow": return Vector3(0.009, 0.68, 0.9)
+	return Vector3(lerpf(0.003, 0.007, 1.0 - daylight), 1.0, 1.0)
+
+func _weather_color(kind: String, daylight: float) -> Color:
+	match kind:
+		"rain": return Color(0.25, 0.32, 0.42).lerp(Color(0.36, 0.43, 0.52), daylight)
+		"fog": return Color(0.18, 0.22, 0.30).lerp(Color(0.62, 0.66, 0.70), daylight)
+		"snow": return Color(0.25, 0.30, 0.40).lerp(Color(0.72, 0.78, 0.84), daylight)
+	return Color(0.055, 0.075, 0.14).lerp(Color(0.58, 0.70, 0.82), daylight)
+
+func _apply_environment() -> void:
+	var phase := float(_sample["phase"])
+	var daylight := get_daylight()
+	var previous := str(_sample["previous_weather"])
+	var blend := float(_sample["weather_blend"])
+	var profile := _weather_profile(previous, daylight).lerp(_weather_profile(weather_id, daylight), blend)
 	var night_top := Color(0.012, 0.025, 0.075)
 	var day_top := Color(0.12, 0.30, 0.52)
 	var night_horizon := Color(0.055, 0.075, 0.14)
 	var day_horizon := Color(0.65, 0.78, 0.88)
-	var weather_dim := 0.68 if weather_id in ["rain", "fog", "snow"] else 1.0
+	var weather_dim := profile.y
 	if is_instance_valid(sky_material):
 		sky_material.sky_top_color = night_top.lerp(day_top, daylight)
 		sky_material.sky_horizon_color = night_horizon.lerp(day_horizon, daylight)
@@ -100,23 +105,10 @@ func _apply_environment(_delta: float) -> void:
 		sun.rotation_degrees = Vector3(lerpf(-12.0, -72.0, daylight), -28.0 + sin(phase * TAU) * 12.0, 0.0)
 		sun.light_energy = lerpf(0.08, 1.25, daylight) * weather_dim
 		sun.light_color = Color(0.56, 0.66, 0.92).lerp(Color(1.0, 0.91, 0.78), daylight)
-	target_environment.ambient_light_energy = lerpf(0.22, 0.78, daylight) * (0.82 if weather_id == "fog" else 1.0)
-	match weather_id:
-		"rain":
-			target_environment.fog_enabled = true
-			target_environment.fog_density = 0.012
-			target_environment.fog_light_color = Color(0.36, 0.43, 0.52)
-		"fog":
-			target_environment.fog_enabled = true
-			target_environment.fog_density = 0.026
-			target_environment.fog_light_color = Color(0.62, 0.66, 0.70)
-		"snow":
-			target_environment.fog_enabled = true
-			target_environment.fog_density = 0.009
-			target_environment.fog_light_color = Color(0.72, 0.78, 0.84)
-		_:
-			target_environment.fog_enabled = true
-			target_environment.fog_density = lerpf(0.003, 0.007, 1.0 - daylight)
+	target_environment.ambient_light_energy = lerpf(0.22, 0.78, daylight) * profile.z
+	target_environment.fog_enabled = true
+	target_environment.fog_density = profile.x
+	target_environment.fog_light_color = _weather_color(previous, daylight).lerp(_weather_color(weather_id, daylight), blend)
 
 func _create_precipitation() -> void:
 	var rain_mesh := QuadMesh.new()
@@ -165,3 +157,4 @@ func _create_precipitation() -> void:
 	snow.mesh = snow_mesh
 	snow.position = Vector3(0.0, 8.0, -9.0)
 	add_child(snow)
+

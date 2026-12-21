@@ -23,7 +23,7 @@ func try_collect(coin: Area3D) -> void:
 	var segment := coin.get_parent()
 	var generator := segment.get_parent() if is_instance_valid(segment) else null
 	if is_instance_valid(generator) and generator.has_method("release_gameplay_object"):
-		generator.call("release_gameplay_object", coin)
+		generator.call("defer_pickup_release", coin)
 	else:
 		coin.queue_free()
 
@@ -35,3 +35,4 @@ func attract_nearby(delta: float) -> void:
 			continue
 		if runner.global_position.distance_to(coin.global_position) <= MAGNET_RADIUS:
 			coin.global_position = coin.global_position.move_toward(runner.global_position + Vector3(0, 1.0, 0), MAGNET_PULL_SPEED * delta)
+

@@ -121,8 +121,10 @@ func _destroy_run_nodes() -> void:
 	ModuleRegistry.unregister_service(&"player")
 	ModuleRegistry.unregister_service(&"hud")
 	if is_instance_valid(gameplay_root):
+		gameplay_root.get_parent().remove_child(gameplay_root)
 		gameplay_root.queue_free()
 	gameplay_root = null
 	player = null
 	track = null
 	hud = null
+

@@ -45,8 +45,13 @@ func _run() -> void:
 	if not got_authoritative_state:
 		_fail("No authoritative state snapshot received.")
 		return
+	if int(manager.world_clock_samples) < 1 or manager.get_world_elapsed() <= 0.0:
+		_fail("No authoritative world-clock sample received.")
+		return
+	print("CLIENT_WORLD_CLOCK_OK id=%s seed=%d samples=%d" % [client_id, manager.current_world_seed, manager.world_clock_samples])
 	print("CLIENT_AUTH_STATE_OK id=%s peer=%d" % [client_id, manager.local_peer_id])
 	if client_id == "1":
+		var clock_before: float = manager.get_world_elapsed()
 		var token_before := str(manager.get("resume_token"))
 		if token_before.is_empty():
 			_fail("Server did not issue a resume token.")
@@ -55,6 +60,9 @@ func _run() -> void:
 		await create_timer(6.0 if slow_network else 4.0).timeout
 		if not manager.room_active or str(manager.get("resume_token")) != token_before:
 			_fail("Dedicated match session did not resume with its original token.")
+			return
+		if manager.get_world_elapsed() < clock_before:
+			_fail("Resumed world clock restarted instead of continuing.")
 			return
 		print("CLIENT_RESUME_OK id=%s peer=%d" % [client_id, manager.local_peer_id])
 	manager.disconnect_room()
@@ -71,3 +79,4 @@ func _fail(message: String) -> void:
 	if is_instance_valid(manager):
 		manager.disconnect_room()
 	quit(1)
+

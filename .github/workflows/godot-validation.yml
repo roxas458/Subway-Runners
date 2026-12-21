@@ -40,6 +40,28 @@ jobs:
           fi
           grep "WORLD_GENERATION_SMOKE_OK" world-generation-smoke.log
 
+      - name: Smoke-test a playable run and restart
+        shell: bash
+        run: |
+          set -o pipefail
+          godot --headless --path . --script res://tests/playable_run_smoke.gd 2>&1 | tee playable-run-smoke.log
+          if grep -E "SCRIPT ERROR|Parse Error|PLAYABLE_RUN_SMOKE_FAILED" playable-run-smoke.log; then
+            exit 1
+          fi
+          grep "PLAYABLE_RUN_SMOKE_OK" playable-run-smoke.log
+
+      - name: Validate gameplay input, movement, collision and power-ups
+        shell: bash
+        run: |
+          set -euo pipefail
+          for script in gameplay_modules_smoke movement_collision_modules_smoke gameplay_physics_smoke; do
+            godot --headless --path . --script "res://tests/$script.gd" 2>&1 | tee "$script.log"
+            if grep -E "SCRIPT ERROR|Parse Error|SMOKE_FAILED" "$script.log"; then
+              exit 1
+            fi
+            grep "SMOKE_OK" "$script.log"
+          done
+
       - name: Validate character rig, animations and outfits
         shell: bash
         run: |
@@ -116,7 +138,9 @@ jobs:
           fi
           for client in 1 2 3 4; do
             grep "CLIENT_AUTH_STATE_OK id=$client" "multiplayer-client-$client.log"
+            grep "CLIENT_WORLD_CLOCK_OK id=$client" "multiplayer-client-$client.log"
           done
+          test "$(grep -h "CLIENT_WORLD_CLOCK_OK" multiplayer-client-*.log | sed -E 's/.*seed=([0-9]+).*/\1/' | sort -u | wc -l)" -eq 1
           grep "AUTHORITATIVE_RUN_STARTED" multiplayer-server.log
           grep "CLIENT_RESUME_OK id=1" multiplayer-client-1.log
           grep "PLAYER_RECONNECTED" multiplayer-server.log
@@ -166,7 +190,9 @@ jobs:
           fi
           for client in 1 2 3 4; do
             grep "CLIENT_AUTH_STATE_OK id=$client" "latency-client-$client.log"
+            grep "CLIENT_WORLD_CLOCK_OK id=$client" "latency-client-$client.log"
           done
+          test "$(grep -h "CLIENT_WORLD_CLOCK_OK" latency-client-*.log | sed -E 's/.*seed=([0-9]+).*/\1/' | sort -u | wc -l)" -eq 1
           grep "AUTHORITATIVE_RUN_STARTED" latency-server.log
           grep "CLIENT_RESUME_OK id=1" latency-client-1.log
           grep "PLAYER_RECONNECTED" latency-server.log
@@ -211,3 +237,4 @@ jobs:
             echo "Godot reported an unexpected runtime/renderer error."
             exit 1
           fi
+

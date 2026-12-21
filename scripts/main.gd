@@ -88,9 +88,16 @@ func _process(delta: float) -> void:
 			_start_run()
 		return
 	game_session.tick(delta)
-	if is_instance_valid(world_simulation):
-		world_simulation.tick(delta)
 	_sync_session_references()
+	if is_instance_valid(world_simulation):
+		if network_manager.run_in_progress:
+			world_simulation.set_elapsed(network_manager.get_world_elapsed())
+		else:
+			world_simulation.tick(delta)
+		if is_instance_valid(player):
+			world_simulation.follow_runner(player.global_position)
+		if is_instance_valid(track):
+			track.set_world_time(world_simulation.elapsed, world_simulation.get_daylight())
 
 func _start_run(announce_to_room: bool = true, shared_seed: int = 0) -> void:
 	if not game_session.start_run(announce_to_room, shared_seed):
@@ -159,7 +166,7 @@ func _on_coin_collected(_coin_id: String) -> void:
 		hud.set_values(int(distance), coins, best_distance)
 
 func _on_shared_powerup_claimed(_powerup_id: String, collector_id: int, kind: String) -> void:
-	if collector_id == network_manager.local_peer_id and is_instance_valid(player) and player.alive:
+	if not network_manager.dedicated_server and collector_id == network_manager.local_peer_id and is_instance_valid(player) and player.alive:
 		player.apply_powerup(kind)
 
 func _on_run_results_changed(results: Dictionary) -> void:
@@ -172,7 +179,7 @@ func _on_run_results_changed(results: Dictionary) -> void:
 		menu_ui.set_coop_results(results)
 
 func _on_shared_coin_claimed(_coin_id: String, collector_id: int) -> void:
-	if collector_id != network_manager.local_peer_id:
+	if network_manager.dedicated_server or collector_id != network_manager.local_peer_id:
 		return
 	coins += 1
 	game_session.coins = coins
@@ -277,7 +284,7 @@ func _on_network_connection_failed(message: String) -> void:
 	menu_ui.set_network_status(message)
 
 func _on_shared_run_started(world_seed: int) -> void:
-	if not network_manager.is_host and not is_instance_valid(player):
+	if not network_manager.is_host and (not is_instance_valid(player) or not is_instance_valid(track) or track.world_seed != world_seed):
 		_start_run(false, world_seed)
 
 func _on_shared_run_ended(host_distance: int) -> void:
@@ -302,3 +309,4 @@ func _on_lobby_state_changed(summary: String, all_ready: bool, roster_text: Stri
 func _on_lobby_opened() -> void:
 	menu_ui.set_ready_button_state(network_manager.local_ready)
 	menu_ui.set_lobby_state("Lobby · %d/4 players" % network_manager.get_player_count(), network_manager.is_lobby_all_ready(), network_manager.get_lobby_roster_text())
+

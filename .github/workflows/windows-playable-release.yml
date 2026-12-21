@@ -44,6 +44,17 @@ jobs:
             throw "Godot reported import or script errors."
           }
 
+      - name: Verify the playable run in Godot 4.3
+        shell: pwsh
+        run: |
+          $godot = Join-Path $env:USERPROFILE "godot/Godot_v4.3-stable_win64_console.exe"
+          & $godot --headless --path . --script res://tests/playable_run_smoke.gd *> godot-playable.log
+          $exitCode = $LASTEXITCODE
+          Get-Content godot-playable.log
+          if ($exitCode -ne 0 -or !(Select-String -Path godot-playable.log -Pattern 'PLAYABLE_RUN_SMOKE_OK') -or (Select-String -Path godot-playable.log -Pattern 'SCRIPT ERROR|Parse Error|PLAYABLE_RUN_SMOKE_FAILED')) {
+            throw "Playable run regression failed."
+          }
+
       - name: Export Windows x64 game
         shell: pwsh
         run: |
@@ -73,14 +84,15 @@ jobs:
       - name: Package playable Windows release
         shell: pwsh
         run: |
-          Compress-Archive -Path "build/Windows/SubwayRunners.exe", "build/Windows/SubwayRunners.pck" -DestinationPath "build/SubwayRunners-0.12.1-Windows-x64.zip" -Force
-          if (!(Test-Path "build/SubwayRunners-0.12.1-Windows-x64.zip")) { throw "Release ZIP was not created." }
-          Get-Item "build/SubwayRunners-0.12.1-Windows-x64.zip" | Format-List Name,Length
+          Compress-Archive -Path "build/Windows/SubwayRunners.exe", "build/Windows/SubwayRunners.pck" -DestinationPath "build/SubwayRunners-0.13.0-Windows-x64.zip" -Force
+          if (!(Test-Path "build/SubwayRunners-0.13.0-Windows-x64.zip")) { throw "Release ZIP was not created." }
+          Get-Item "build/SubwayRunners-0.13.0-Windows-x64.zip" | Format-List Name,Length
 
       - name: Upload playable Windows build
         uses: actions/upload-artifact@v4
         with:
-          name: SubwayRunners-0.12.1-Windows-x64
-          path: build/SubwayRunners-0.12.1-Windows-x64.zip
+          name: SubwayRunners-0.13.0-Windows-x64
+          path: build/SubwayRunners-0.13.0-Windows-x64.zip
           if-no-files-found: error
           retention-days: 14
+

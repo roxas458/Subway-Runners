@@ -59,7 +59,7 @@ func _on_body_entered(body: Node3D) -> void:
 	var segment := get_parent()
 	var generator := segment.get_parent() if is_instance_valid(segment) else null
 	if is_instance_valid(generator) and generator.has_method("release_gameplay_object"):
-		generator.call("release_gameplay_object", self)
+		generator.call("defer_pickup_release", self)
 	else:
 		queue_free()
 
@@ -84,3 +84,4 @@ func pool_activate() -> void:
 	process_mode = Node.PROCESS_MODE_INHERIT
 	visible = true
 	network_id = ""
+

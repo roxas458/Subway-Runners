@@ -3,19 +3,19 @@ extends Node3D
 
 var travel_speed := 7.0
 var wrap_start := -32.0
-var wrap_end := 2.0
+var wrap_end := 0.0
+var start_z := -20.0
 
 func configure(seed_value: int, side: float) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed_value
 	travel_speed = rng.randf_range(5.5, 9.0)
-	position = Vector3(side * rng.randf_range(5.7, 6.4), 0.0, rng.randf_range(-30.0, -5.0))
+	position = Vector3(side * 11.1, 0.0, rng.randf_range(-30.0, -5.0))
+	start_z = position.z
 	_build_vehicle(rng.randi_range(0, 3))
 
-func _process(delta: float) -> void:
-	position.z += travel_speed * delta
-	if position.z > wrap_end:
-		position.z = wrap_start
+func sample_time(seconds: float) -> void:
+	position.z = wrap_start + fposmod(start_z - wrap_start + travel_speed * seconds, wrap_end - wrap_start)
 
 func _build_vehicle(variant: int) -> void:
 	var colors := [Color(0.82, 0.23, 0.12), Color(0.10, 0.40, 0.72), Color(0.88, 0.66, 0.18), Color(0.16, 0.48, 0.32)]
@@ -56,3 +56,4 @@ func _material(color: Color, roughness_value: float, metallic_value: float) -> S
 	material.roughness = roughness_value
 	material.metallic = metallic_value
 	return material
+

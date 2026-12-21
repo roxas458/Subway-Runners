@@ -45,6 +45,30 @@ var directory_url := ""
 var pending_room_code := ""
 var current_world_seed := 0
 var run_in_progress := false
+var world_clock_seconds := 0.0
+var world_clock_received_ms := 0
+var world_clock_samples := 0
+var world_clock_broadcast_timer := 0.0
+
+func get_world_elapsed() -> float:
+	if not run_in_progress:
+		return world_clock_seconds
+	return world_clock_seconds + float(maxi(0, Time.get_ticks_msec() - world_clock_received_ms)) / 1000.0
+
+func _reset_world_clock(seconds: float) -> void:
+	world_clock_seconds = maxf(0.0, seconds)
+	world_clock_received_ms = Time.get_ticks_msec()
+	world_clock_samples = 0
+	world_clock_broadcast_timer = 0.0
+
+@rpc("authority", "call_remote", "unreliable_ordered")
+func client_world_clock(seed_value: int, seconds: float) -> void:
+	if not run_in_progress or seed_value != current_world_seed or not is_finite(seconds) or seconds < world_clock_seconds:
+		return
+	world_clock_seconds = seconds
+	world_clock_received_ms = Time.get_ticks_msec()
+	world_clock_samples += 1
+
 var restore_ready_on_connect := false
 var dedicated_server := false
 var resume_token := ""
@@ -168,6 +192,9 @@ func disconnect_room() -> void:
 	local_ready = false
 	dedicated_server = false
 	resume_token = ""
+	run_in_progress = false
+	current_world_seed = 0
+	_reset_world_clock(0.0)
 	ready_states.clear()
 	current_lobby_roster = ""
 	lobby_all_ready = false
@@ -240,6 +267,11 @@ func _publish_lobby_state() -> void:
 		rpc("client_lobby_state", ready_ids, total, roster_text)
 
 func _process(delta: float) -> void:
+	if is_host and room_active and run_in_progress:
+		world_clock_broadcast_timer += delta
+		if world_clock_broadcast_timer >= 0.5:
+			world_clock_broadcast_timer = 0.0
+			rpc("client_world_clock", current_world_seed, get_world_elapsed())
 	if reconnecting:
 		reconnect_timer -= delta
 		if reconnect_timer <= 0.0:
@@ -293,11 +325,12 @@ func start_shared_run(world_seed: int) -> void:
 		return
 	run_in_progress = true
 	current_world_seed = world_seed
+	_reset_world_clock(0.0)
 	claimed_coins.clear()
 	claimed_powerups.clear()
 	player_results.clear()
 	crashed_peers.clear()
-	rpc("client_start_run", world_seed)
+	rpc("client_start_run", world_seed, 0.0)
 
 func finish_shared_run(distance: int) -> void:
 	if is_host and room_active:
@@ -552,6 +585,8 @@ func _apply_powerup_claim(powerup_id: String, collector_id: int, kind: String) -
 
 @rpc("authority", "call_remote", "reliable")
 func client_powerup_claimed(powerup_id: String, collector_id: int, kind: String) -> void:
+	if claimed_powerups.has(powerup_id):
+		return
 	claimed_powerups[powerup_id] = {"collector": collector_id, "kind": kind}
 	_apply_powerup_claim(powerup_id, collector_id, kind)
 
@@ -606,7 +641,7 @@ func _release_world_pickup(pickup: Node) -> void:
 	var segment := pickup.get_parent()
 	var generator := segment.get_parent() if is_instance_valid(segment) else null
 	if is_instance_valid(generator) and generator.has_method("release_gameplay_object"):
-		generator.call("release_gameplay_object", pickup)
+		generator.call("defer_pickup_release", pickup)
 	else:
 		pickup.queue_free()
 
@@ -618,6 +653,8 @@ func _apply_coin_claim(coin_id: String, collector_id: int) -> void:
 
 @rpc("authority", "call_remote", "reliable")
 func client_coin_claimed(coin_id: String, collector_id: int) -> void:
+	if claimed_coins.has(coin_id):
+		return
 	claimed_coins[coin_id] = collector_id
 	_apply_coin_claim(coin_id, collector_id)
 
@@ -726,14 +763,17 @@ func _remove_remote_runner(peer_id: int) -> void:
 	remote_runners.erase(peer_id)
 
 @rpc("authority", "call_remote", "reliable")
-func client_start_run(world_seed: int) -> void:
+func client_start_run(world_seed: int, elapsed_seconds: float) -> void:
+	var resuming := run_in_progress and current_world_seed == world_seed
 	run_in_progress = true
 	current_world_seed = world_seed
+	_reset_world_clock(elapsed_seconds)
 	_set_local_runner_authority(dedicated_server)
-	claimed_coins.clear()
-	claimed_powerups.clear()
-	player_results.clear()
-	crashed_peers.clear()
+	if not resuming:
+		claimed_coins.clear()
+		claimed_powerups.clear()
+		player_results.clear()
+		crashed_peers.clear()
 	run_started.emit(world_seed)
 
 @rpc("authority", "call_remote", "reliable")
@@ -746,3 +786,4 @@ func client_end_run(host_distance: int) -> void:
 func client_join_rejected(message: String) -> void:
 	disconnect_room()
 	connection_failed.emit(message)
+

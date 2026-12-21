@@ -3,6 +3,7 @@ config_version=5
 
 [application]
 config/name="Subway Runners"
+config/version="0.13.0"
 config/description="An original 3D endless runner with four-player cooperative multiplayer and a seeded living world."
 config/online_directory_url="https://subway-runners-match-directory.onrender.com"
 run/main_scene="res://scenes/main.tscn"
@@ -30,3 +31,4 @@ move_right={"deadzone":0.2,"events":[Object(InputEventKey,"physical_keycode":68)
 jump={"deadzone":0.2,"events":[Object(InputEventKey,"physical_keycode":32),Object(InputEventKey,"physical_keycode":4194320)]}
 slide={"deadzone":0.2,"events":[Object(InputEventKey,"physical_keycode":83),Object(InputEventKey,"physical_keycode":4194322)]}
 restart={"deadzone":0.2,"events":[Object(InputEventKey,"physical_keycode":82)]}
+

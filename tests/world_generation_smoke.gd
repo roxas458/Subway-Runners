@@ -8,6 +8,10 @@ const WorldEventCatalog = preload("res://scripts/gameplay/world_event_catalog.gd
 const TrackLayoutCatalog = preload("res://scripts/gameplay/track_layout_catalog.gd")
 const WorldSimulation = preload("res://scripts/world_simulation.gd")
 const StationEnvironment = preload("res://scripts/station_environment.gd")
+const StationCatalog = preload("res://scripts/gameplay/station_catalog.gd")
+const DistrictCatalog = preload("res://scripts/gameplay/district_catalog.gd")
+const WorldSchedule = preload("res://scripts/gameplay/world_schedule.gd")
+const PassingTrain = preload("res://scripts/passing_train.gd")
 
 func _initialize() -> void:
 	call_deferred("_run")
@@ -46,13 +50,13 @@ func _run() -> void:
 			return
 
 	var station_variants: Array = []
-	for variant in range(5):
+	for variant in range(StationCatalog.STATIONS.size()):
 		var station := StationEnvironment.new()
 		station.configure(12345 + variant, variant)
 		station_variants.append(station.station_variant)
 		station.free()
-	if station_variants != [0, 1, 2, 3, 4]:
-		_fail("Station environment does not expose five distinct variants.")
+	if station_variants != [0, 1, 2, 3, 4, 5]:
+		_fail("Station environment does not expose six distinct variants.")
 		return
 
 	var simulation_a := WorldSimulation.new()
@@ -61,6 +65,10 @@ func _run() -> void:
 	var environment_b := Environment.new()
 	var sun_a := DirectionalLight3D.new()
 	var sun_b := DirectionalLight3D.new()
+	root.add_child(simulation_a)
+	root.add_child(simulation_b)
+	root.add_child(sun_a)
+	root.add_child(sun_b)
 	simulation_a.configure(environment_a, sun_a)
 	simulation_b.configure(environment_b, sun_b)
 	simulation_a.set_seed(991827)
@@ -85,8 +93,38 @@ func _run() -> void:
 	if simulation_a.get_weather_id() != simulation_b.get_weather_id() or simulation_a.get_time_of_day() != simulation_b.get_time_of_day():
 		_fail("Weather and time-of-day schedules diverged for identical seeds.")
 		return
+	# Simulation must be seekable after a delayed or reconnected client joins.
+	simulation_a.set_elapsed(195.5)
+	simulation_b.tick(120.5)
+	if simulation_a.get_weather_id() != simulation_b.get_weather_id() or simulation_a.get_time_of_day() != simulation_b.get_time_of_day() or not is_equal_approx(environment_a.fog_density, environment_b.fog_density):
+		_fail("Seeking the shared world clock produced a different environment.")
+		return
 	simulation_a.free()
 	simulation_b.free()
+	sun_a.free()
+	sun_b.free()
+	var train := PassingTrain.new()
+	train.configure(123, 1.0, 1)
+	train.reset_for_reuse(123, 1.0, 2.8)
+	train.sample_time(225.75)
+	var train_pose := train.position
+	var train_speed := train.speed
+	train.sample_time(4.0)
+	train.sample_time(225.75)
+	if train.position != train_pose or not is_equal_approx(train.speed, train_speed):
+		_fail("Passing train position depended on local streaming history.")
+		return
+	train.free()
+	var districts: Dictionary = {}
+	for index in range(1, 600, 6):
+		var district := DistrictCatalog.get_district(781239, index)
+		districts[district["id"]] = true
+		if district != DistrictCatalog.get_district(781239, index + 5):
+			_fail("District changed inside its six-segment block.")
+			return
+	if districts.size() != 4:
+		_fail("District catalog selection did not reach all four districts.")
+		return
 
 	var clients: Array = []
 	for client_id in range(4):
@@ -97,17 +135,33 @@ func _run() -> void:
 		clients.append(generator)
 	await process_frame
 	var baseline := _signature(clients[0])
+	var server := TrackGenerator.new()
+	server.world_seed = 781239
+	server.scenery_enabled = false
+	root.add_child(server)
+	if _signature(server) != baseline:
+		_fail("Server gameplay generation changed when scenery was disabled.")
+		return
 	for client_id in range(1, clients.size()):
 		if _signature(clients[client_id]) != baseline:
 			_fail("Four clients generated different initial world layouts.")
 			return
 	for step in range(1, 4):
-		for generator in clients:
-			generator.update_ahead(-900.0 - float(step) * 180.0)
+		var target := -900.0 - float(step) * 180.0
+		for client_index in range(clients.size()):
+			var generator = clients[client_index]
+			if client_index % 2 == 1:
+				generator.update_ahead(target + 360.0)
+			generator.update_ahead(target)
+			generator.set_world_time(150.25, 0.4)
+		server.update_ahead(target)
 		await process_frame
 		var streamed_signature := _signature(clients[0])
+		if _signature(server) != streamed_signature:
+			_fail("Server layout differed from client layout after streaming.")
+			return
 		for client_id in range(1, clients.size()):
-			if _signature(clients[client_id]) != streamed_signature:
+			if _signature(clients[client_id]) != streamed_signature or _actor_signature(clients[client_id]) != _actor_signature(clients[0]):
 				_fail("Four clients diverged after streaming new segments.")
 				return
 	if clients[0].segments.size() > 10:
@@ -118,7 +172,7 @@ func _run() -> void:
 		_fail("Coin pool did not record any reusable objects.")
 		return
 	var coin_stats: Dictionary = pool_stats["coin"]
-	if int(coin_stats["created"]) > 60 or int(coin_stats["available"]) <= 0:
+	if int(coin_stats["created"]) > 75 or int(coin_stats["active"]) + int(coin_stats["available"]) != int(coin_stats["created"]):
 		_fail("Coin pool did not reuse objects within the expected bound.")
 		return
 	var previous_safe_lane := -1
@@ -134,6 +188,27 @@ func _run() -> void:
 			_fail("Safe route changed lanes too abruptly between segments.")
 			return
 		previous_safe_lane = safe_lane
+	# Four widely separated players must retain their own ground, even after
+	# jumping across distances or reconnecting behind the leader.
+	var positions := [-20.0, -1800.0, -3600.0, -5400.0]
+	server.update_for_players(positions)
+	if server.segments.size() > 40:
+		_fail("Four-player server exceeded the union-of-windows segment budget.")
+		return
+	for position in positions:
+		var expected := floori(-position / TrackGenerator.SEGMENT_LENGTH) + 1
+		var found := false
+		for segment in server.segments:
+			if int(segment.segment_index) == expected:
+				found = true
+		if not found:
+			_fail("A distant player lost their current segment.")
+			return
+	server.update_ahead(-20.0)
+	clients[0].update_ahead(-20.0)
+	if _signature(server) != _signature(clients[0]):
+		_fail("Returning to an old segment changed its gameplay plan.")
+		return
 	print("WORLD_GENERATION_SMOKE_OK deterministic_seed=1 clients=4 streamed_segments=%d coin_pool_created=%d coin_pool_available=%d" % [clients[0].segment_index, int(coin_stats["created"]), int(coin_stats["available"])])
 	quit(0)
 
@@ -146,10 +221,21 @@ func _signature(generator) -> Array:
 			str(segment.get_meta("world_event")),
 			str(segment.get_meta("layout_id")),
 			int(segment.get_meta("difficulty_level")),
-			segment.get_child_count()
+			int(segment.get_meta("safe_lane")),
+			str(segment.get_meta("district")),
+			int(segment.get_meta("station_variant")),
+			segment.get_meta("gameplay_plan").duplicate(true)
 		])
+	return result
+
+func _actor_signature(generator) -> Array:
+	var result: Array = []
+	for segment in generator.segments:
+		for actor in segment.ambient_actors:
+			result.append([segment.segment_index, actor.position, actor.visible])
 	return result
 
 func _fail(message: String) -> void:
 	push_error("WORLD_GENERATION_SMOKE_FAILED: " + message)
 	quit(1)
+
